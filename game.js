@@ -4,8 +4,8 @@
   const canvas = document.querySelector("#game-canvas");
   const context = canvas.getContext("2d");
   const status = document.querySelector("#game-status");
-  const WIDTH = canvas.width;
-  const HEIGHT = canvas.height;
+  const WIDTH = 960;
+  const HEIGHT = 600;
   const FLOOR_Y = 540;
   const PROGRESS_KEY = "cobalt-pressure-mine-escape";
   const keys = new Set();
@@ -86,6 +86,13 @@
 
   if (!context) {
     throw new Error("This browser does not support the 2D canvas context.");
+  }
+
+  function resizeCanvas() {
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(WIDTH * pixelRatio);
+    canvas.height = Math.round(HEIGHT * pixelRatio);
+    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   }
 
   function readProgress() {
@@ -622,6 +629,8 @@
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", clearInput);
+  window.addEventListener("resize", resizeCanvas);
   canvas.addEventListener("pointerdown", () => canvas.focus());
+  resizeCanvas();
   window.requestAnimationFrame(frame);
 })();

@@ -30,6 +30,7 @@ function createGame(storage = new Map()) {
     save() {},
     restore() {},
     translate() {},
+    setTransform() {},
     fillText(text) {
       renderedText.add(String(text));
     },
@@ -50,6 +51,7 @@ function createGame(storage = new Map()) {
     },
   };
   const window = {
+    devicePixelRatio: 2,
     localStorage,
     addEventListener(name, callback) {
       listeners.set(name, callback);
@@ -100,12 +102,14 @@ function createGame(storage = new Map()) {
     keyUp(key);
   }
 
-  return { advance, keyDown, keyUp, move, press, renderedText, status, storage };
+  return { advance, canvas, keyDown, keyUp, move, press, renderedText, status, storage };
 }
 
 test("campaign unlocks sequentially and persists progress", () => {
   const storage = new Map();
   const game = createGame(storage);
+  assert.equal(game.canvas.width, 1920);
+  assert.equal(game.canvas.height, 1200);
   game.advance(20);
   assert.ok(game.renderedText.has("COBALT PRESSURE"));
 
