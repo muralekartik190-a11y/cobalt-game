@@ -121,6 +121,7 @@
     score: progress.score,
     bestTimes: progress.bestTimes,
     lastResult: null,
+    resetConfirmation: false,
     message: "",
     strain: 0,
     player: createPlayer(),
@@ -192,6 +193,15 @@
     keys.add(key);
 
     if (state.screen === "title") {
+      if (key === "x") {
+        if (state.resetConfirmation) resetProgress();
+        else {
+          state.resetConfirmation = true;
+          announce("Press X again to erase saved campaign progress.");
+        }
+        return;
+      }
+      state.resetConfirmation = false;
       if (/^[1-5]$/.test(key) && Number(key) <= state.unlockedLevel) {
         selectLevel(Number(key) - 1);
       } else if (["arrowleft", "a", "arrowright", "d"].includes(key)) {
@@ -240,6 +250,23 @@
     state.levelIndex = index;
     level = LEVELS[index];
     announce(`Selected sector ${index + 1}: ${level.name}. Press Enter to deploy.`);
+  }
+
+  function resetProgress() {
+    try {
+      window.localStorage.removeItem(PROGRESS_KEY);
+      state.unlockedLevel = 1;
+      state.levelIndex = 0;
+      state.score = 0;
+      state.bestTimes.fill(null);
+      state.lastResult = null;
+      state.resetConfirmation = false;
+      level = LEVELS[0];
+      announce("Campaign progress reset. Sector 1 selected.");
+    } catch (error) {
+      state.resetConfirmation = false;
+      announce("Campaign progress could not be reset in this browser.");
+    }
   }
 
   function handleKeyUp(event) {
@@ -466,11 +493,15 @@
   }
 
   function drawTitle() {
-    drawOverlay("COBALT PRESSURE", "MINE ESCAPE", `PRESS ENTER TO DEPLOY SECTOR ${state.levelIndex + 1}`);
+    const prompt = state.resetConfirmation
+      ? "PRESS X AGAIN TO RESET · OTHER KEYS CANCEL"
+      : `PRESS ENTER TO DEPLOY SECTOR ${state.levelIndex + 1}`;
+    drawOverlay("COBALT PRESSURE", "MINE ESCAPE", prompt);
     drawText("ARROWS / A D MOVE  ·  SPACE JUMP  ·  E USE VALVE  ·  SHIFT+E LOWER", WIDTH / 2, HEIGHT / 2 + 87, 13, "#b4c6d6", "center");
     drawText("Balance the U-tube manometers, mind the barriers, escape the mine.", WIDTH / 2, HEIGHT / 2 + 112, 13, "#91a9bf", "center");
-    drawText(`BEST SHIFT SCORE  ${state.score}`, WIDTH / 2, HEIGHT / 2 + 143, 12, "#f1c36d", "center");
-    drawText("SELECT AN UNLOCKED SECTOR", WIDTH / 2, HEIGHT / 2 + 169, 11, "#91a9bf", "center");
+    drawText(`CAMPAIGN SCORE  ${state.score}`, WIDTH / 2, HEIGHT / 2 + 132, 12, "#f1c36d", "center");
+    drawText("X TWICE: RESET SAVED PROGRESS", WIDTH / 2, HEIGHT / 2 + 149, 10, "#708ba3", "center");
+    drawText("SELECT AN UNLOCKED SECTOR", WIDTH / 2, HEIGHT / 2 + 168, 11, "#91a9bf", "center");
     const cardWidth = 142;
     const gap = 12;
     const startX = (WIDTH - (cardWidth * LEVELS.length + gap * (LEVELS.length - 1))) / 2;

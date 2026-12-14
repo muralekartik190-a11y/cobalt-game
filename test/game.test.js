@@ -73,6 +73,9 @@ function createGame(storage = new Map()) {
     setItem(key, value) {
       storage.set(key, value);
     },
+    removeItem(key) {
+      storage.delete(key);
+    },
   };
   const window = {
     devicePixelRatio: 2,
@@ -352,4 +355,21 @@ test("sector results report personal best time and persist score", () => {
   const improvedResult = JSON.parse(storage.get("cobalt-pressure-mine-escape"));
   assert.ok(improvedResult.bestTimes[0] < firstBest);
   assert.ok([...game.renderedText].some((text) => text.includes("NEW SECTOR RECORD")));
+});
+
+test("campaign reset requires confirmation and clears saved unlocks", () => {
+  const storage = new Map([
+    ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 4, score: 1200 })],
+  ]);
+  const game = createGame(storage);
+  game.press("x");
+  assert.match(game.status.textContent, /Press X again/);
+  assert.equal(JSON.parse(storage.get("cobalt-pressure-mine-escape")).unlockedLevel, 4);
+  game.press("ArrowRight");
+  game.press("x");
+  game.press("x");
+  assert.equal(storage.has("cobalt-pressure-mine-escape"), false);
+  assert.match(game.status.textContent, /progress reset/);
+  game.press("Enter");
+  assert.match(game.status.textContent, /Set tank A to 2 bar/);
 });
