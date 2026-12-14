@@ -1,0 +1,159 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const gameSource = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
+
+function createGame(storage = new Map()) {
+  const listeners = new Map();
+  const scheduledFrames = [];
+  const renderedText = new Set();
+  const status = { textContent: "Ready for your shift." };
+  let timestamp = 0;
+  const context = {
+    createLinearGradient: () => ({ addColorStop() {} }),
+    fillRect() {},
+    strokeRect() {},
+    clearRect() {},
+    beginPath() {},
+    arc() {},
+    fill() {},
+    stroke() {},
+    moveTo() {},
+    lineTo() {},
+    quadraticCurveTo() {},
+    closePath() {},
+    save() {},
+    restore() {},
+    translate() {},
+    fillText(text) {
+      renderedText.add(String(text));
+    },
+  };
+  const canvas = {
+    width: 960,
+    height: 600,
+    getContext: () => context,
+    addEventListener() {},
+    focus() {},
+  };
+  const localStorage = {
+    getItem(key) {
+      return storage.has(key) ? storage.get(key) : null;
+    },
+    setItem(key, value) {
+      storage.set(key, value);
+    },
+  };
+  const window = {
+    localStorage,
+    addEventListener(name, callback) {
+      listeners.set(name, callback);
+    },
+    requestAnimationFrame(callback) {
+      scheduledFrames.push(callback);
+    },
+  };
+  const document = {
+    querySelector(selector) {
+      return selector === "#game-canvas" ? canvas : status;
+    },
+  };
+
+  vm.runInNewContext(gameSource, { document, window });
+
+  function advance(milliseconds) {
+    const steps = Math.ceil(milliseconds / 20);
+    const stepDuration = milliseconds / steps;
+    for (let index = 0; index < steps; index += 1) {
+      const callback = scheduledFrames.shift();
+      assert.ok(callback, "game loop should schedule the next frame");
+      timestamp += stepDuration;
+      callback(timestamp);
+    }
+  }
+
+  function keyDown(key, shiftKey = false) {
+    listeners.get("keydown")({
+      key,
+      shiftKey,
+      preventDefault() {},
+    });
+  }
+
+  function keyUp(key) {
+    listeners.get("keyup")({ key });
+  }
+
+  function press(key, shiftKey = false) {
+    keyDown(key, shiftKey);
+    keyUp(key);
+  }
+
+  function move(key, milliseconds) {
+    keyDown(key);
+    advance(milliseconds);
+    keyUp(key);
+  }
+
+  return { advance, keyDown, keyUp, move, press, renderedText, status, storage };
+}
+
+test("campaign unlocks sequentially and persists progress", () => {
+  const storage = new Map();
+  const game = createGame(storage);
+  game.advance(20);
+  assert.ok(game.renderedText.has("COBALT PRESSURE"));
+
+  game.press("5");
+  game.press("Enter");
+  assert.match(game.status.textContent, /Set tank A to 2 bar/);
+
+  game.move("ArrowRight", 1000);
+  game.press("e");
+  game.press("e", true);
+  game.press("e");
+  game.press("e");
+  assert.match(game.status.textContent, /Pressure balanced/);
+
+  game.press("p");
+  assert.match(game.status.textContent, /Paused/);
+  game.advance(120000);
+  assert.match(game.status.textContent, /Paused/);
+  game.press("p");
+  game.press("r");
+  assert.match(game.status.textContent, /Set tank A to 2 bar/);
+
+  game.move("ArrowRight", 1000);
+  game.press("e");
+  game.press("e");
+  game.move("ArrowRight", 2400);
+  assert.match(game.status.textContent, /Sector 2 unlocked/);
+  assert.equal(JSON.parse(storage.get("cobalt-pressure-mine-escape")).unlockedLevel, 2);
+
+  const returningPlayer = createGame(storage);
+  returningPlayer.advance(20);
+  assert.ok([...returningPlayer.renderedText].some((text) => text.includes("2/5 SECTORS UNLOCKED")));
+  returningPlayer.press("5");
+  returningPlayer.press("Enter");
+  assert.match(returningPlayer.status.textContent, /Set tank A to 3 bar/);
+  returningPlayer.advance(20);
+  assert.ok([...returningPlayer.renderedText].some((text) => text.startsWith("BARRIERS")));
+});
+
+test("linked pressure blowout is announced after sustained imbalance", () => {
+  const storage = new Map([
+    ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 3, score: 0 })],
+  ]);
+  const game = createGame(storage);
+  game.press("Enter");
+  game.move("ArrowRight", 900);
+  game.press("e");
+  game.press("e");
+  game.advance(25000);
+  assert.match(game.status.textContent, /PRESSURE BLOWOUT/);
+});
