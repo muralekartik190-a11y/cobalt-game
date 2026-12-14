@@ -78,12 +78,15 @@ function createGame(storage = new Map(), options = {}) {
   });
   const localStorage = {
     getItem(key) {
+      if (options.storageReadError) throw new Error("storage unavailable");
       return storage.has(key) ? storage.get(key) : null;
     },
     setItem(key, value) {
+      if (options.storageWriteError) throw new Error("storage quota exceeded");
       storage.set(key, value);
     },
     removeItem(key) {
+      if (options.storageWriteError) throw new Error("storage unavailable");
       storage.delete(key);
     },
   };
@@ -424,6 +427,24 @@ test("campaign reset requires confirmation and clears saved unlocks", () => {
   assert.match(game.status.textContent, /progress reset/);
   game.press("Enter");
   assert.match(game.status.textContent, /Set tank A to 2 bar/);
+});
+
+test("storage failures are reported without preventing a playable session", () => {
+  const malformedStorage = new Map([
+    ["cobalt-pressure-mine-escape", "{broken json"],
+  ]);
+  const unreadable = createGame(malformedStorage);
+  assert.match(unreadable.status.textContent, /Saved progress could not be read/);
+  unreadable.press("Enter");
+  assert.match(unreadable.status.textContent, /Set tank A to 2 bar/);
+
+  const unwritable = createGame(new Map(), { storageWriteError: true });
+  unwritable.press("Enter");
+  unwritable.move("ArrowRight", 1000);
+  unwritable.press("e");
+  unwritable.press("e");
+  unwritable.move("ArrowRight", 2400);
+  assert.match(unwritable.status.textContent, /Progress could not be saved/);
 });
 
 test("ore collisions apply a brief, visible knockback effect", () => {

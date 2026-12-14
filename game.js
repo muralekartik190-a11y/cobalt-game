@@ -116,9 +116,15 @@
           const value = Array.isArray(saved.bestTimes) ? saved.bestTimes[index] : null;
           return Number.isFinite(value) && value > 0 ? value : null;
         }),
+        warning: "",
       };
     } catch (error) {
-      return { unlockedLevel: 1, score: 0, bestTimes: Array(5).fill(null) };
+      return {
+        unlockedLevel: 1,
+        score: 0,
+        bestTimes: Array(5).fill(null),
+        warning: `Saved progress could not be read: ${error.message}`,
+      };
     }
   }
 
@@ -134,6 +140,7 @@
     resetConfirmation: false,
     soundEnabled: Boolean(window.AudioContext || window.webkitAudioContext),
     helpReturnScreen: "playing",
+    progressWarning: progress.warning,
     message: "",
     strain: 0,
     player: createPlayer(),
@@ -144,6 +151,7 @@
     hitFlashUntil: -Infinity,
   };
   let level = LEVELS[state.levelIndex];
+  if (state.progressWarning) announce(state.progressWarning);
 
   function createPlayer() {
     return {
@@ -172,7 +180,6 @@
       }));
       return true;
     } catch (error) {
-      announce("Progress could not be saved in this browser.");
       return false;
     }
   }
@@ -533,13 +540,16 @@
     state.score += points;
     playTone(880, 0.16);
     state.unlockedLevel = Math.min(5, Math.max(state.unlockedLevel, state.levelIndex + 2));
-    saveProgress();
+    const progressSaved = saveProgress();
     if (state.levelIndex === LEVELS.length - 1) {
       state.screen = "victory";
-      announce("Mine escaped! All five sectors complete. Press Enter for the level terminal.");
+      announce(progressSaved
+        ? "Mine escaped! All five sectors complete. Press Enter for the level terminal."
+        : "Mine escaped, but progress could not be saved. Keep this tab open.");
     } else {
       state.screen = "level-complete";
-      announce(`${level.name} complete. Sector ${state.levelIndex + 2} unlocked. Press Enter to continue.`);
+      const message = `${level.name} complete. Sector ${state.levelIndex + 2} unlocked. Press Enter to continue.`;
+      announce(progressSaved ? message : `${message} Progress could not be saved; keep this tab open.`);
     }
   }
 
@@ -615,6 +625,7 @@
           x + cardWidth / 2, cardY + 58, 8, "#91a9bf", "center");
       }
     }
+    if (state.progressWarning) drawText(state.progressWarning, WIDTH / 2, HEIGHT - 7, 9, "#ff9c8b", "center");
   }
 
   function drawWorld() {
