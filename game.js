@@ -686,6 +686,13 @@
     keys.clear();
   }
 
+  function handleVisibilityChange() {
+    if (!document.hidden || state.screen !== "playing") return;
+    clearInput();
+    state.screen = "paused";
+    announce("Paused while this tab was hidden. Press P or Enter to resume.");
+  }
+
   let lastFrame = 0;
   function frame(timestamp) {
     const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
@@ -699,6 +706,7 @@
   window.addEventListener("keyup", handleKeyUp);
   window.addEventListener("blur", clearInput);
   window.addEventListener("resize", resizeCanvas);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   canvas.addEventListener("pointerdown", () => canvas.focus());
   resizeCanvas();
   window.requestAnimationFrame(frame);

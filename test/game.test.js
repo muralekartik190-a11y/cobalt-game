@@ -15,7 +15,9 @@ function createGame(storage = new Map()) {
   const lastFrameText = new Set();
   const rectangles = [];
   const rectangleColors = [];
+  const documentListeners = new Map();
   const status = { textContent: "Ready for your shift." };
+  let documentHidden = false;
   let timestamp = 0;
   const context = {
     createLinearGradient() {
@@ -71,6 +73,12 @@ function createGame(storage = new Map()) {
     },
   };
   const document = {
+    get hidden() {
+      return documentHidden;
+    },
+    addEventListener(name, callback) {
+      documentListeners.set(name, callback);
+    },
     querySelector(selector) {
       return selector === "#game-canvas" ? canvas : status;
     },
@@ -112,6 +120,11 @@ function createGame(storage = new Map()) {
     keyUp(key);
   }
 
+  function setHidden(hidden) {
+    documentHidden = hidden;
+    documentListeners.get("visibilitychange")();
+  }
+
   return {
     advance,
     canvas,
@@ -123,6 +136,7 @@ function createGame(storage = new Map()) {
     rectangleColors,
     rectangles,
     renderedText,
+    setHidden,
     status,
     storage,
   };
@@ -257,4 +271,17 @@ test("barriers show their color state and countdown through each phase", () => {
   assert.ok([...game.lastFrameText].some((text) => text.startsWith("AMBER ")));
   game.advance(1600);
   assert.ok([...game.lastFrameText].some((text) => text.startsWith("CYAN ")));
+});
+
+test("switching tabs pauses the active shift until the player resumes", () => {
+  const game = createGame();
+  game.press("Enter");
+  game.keyDown("ArrowRight");
+  game.setHidden(true);
+  assert.match(game.status.textContent, /Paused while this tab was hidden/);
+
+  game.advance(120000);
+  game.setHidden(false);
+  game.press("Enter");
+  assert.match(game.status.textContent, /Set tank A to 2 bar/);
 });
