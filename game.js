@@ -196,6 +196,7 @@
     }
 
     drawTank(level.tank);
+    drawManometer(level.tank.pressure, level.target, 500, 300);
     drawValve(level.valve.x, level.valve.y);
     drawExit();
     drawPlayer();
@@ -214,6 +215,43 @@
     context.fillStyle = "#36b9d1";
     context.fillRect(tank.x - 6, tank.y - 29 - fillHeight, 12, fillHeight);
     drawText(`${tank.pressure} BAR`, tank.x, tank.y - 119, 12, "#d8efff", "center");
+  }
+
+  function drawManometer(leftPressure, referencePressure, x, y) {
+    const maximumHeight = 66;
+    const leftLevel = y - 15 - (leftPressure / 5) * maximumHeight;
+    const rightLevel = y - 15 - (referencePressure / 5) * maximumHeight;
+    const bottom = y + 18;
+
+    context.strokeStyle = "#8197a9";
+    context.lineWidth = 12;
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(x - 34, y - 78);
+    context.lineTo(x - 34, y);
+    context.quadraticCurveTo(x - 34, bottom, x, bottom);
+    context.quadraticCurveTo(x + 34, bottom, x + 34, y);
+    context.lineTo(x + 34, y - 78);
+    context.stroke();
+
+    context.strokeStyle = "#163c55";
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(x - 34, y - 75);
+    context.lineTo(x - 34, leftLevel);
+    context.lineTo(x - 25, bottom);
+    context.lineTo(x + 25, bottom);
+    context.lineTo(x + 34, rightLevel);
+    context.lineTo(x + 34, y - 75);
+    context.stroke();
+
+    context.fillStyle = leftPressure === referencePressure ? "#55e0c1" : "#f2b860";
+    context.fillRect(x - 41, leftLevel - 2, 14, 4);
+    context.fillRect(x + 27, rightLevel - 2, 14, 4);
+    drawText("COBALT-ALLOY U-TUBE", x, y - 98, 11, "#b8cbdc", "center");
+    const difference = leftPressure - referencePressure;
+    drawText(`ΔP ${difference > 0 ? "+" : ""}${difference} BAR`, x, bottom + 32, 12,
+      difference === 0 ? "#55e0c1" : "#f2b860", "center");
   }
 
   function drawValve(x, y) {
