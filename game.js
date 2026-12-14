@@ -133,6 +133,7 @@
     lastResult: null,
     resetConfirmation: false,
     soundEnabled: Boolean(window.AudioContext || window.webkitAudioContext),
+    helpReturnScreen: "playing",
     message: "",
     strain: 0,
     player: createPlayer(),
@@ -205,8 +206,23 @@
     if (keys.has(key)) return;
     keys.add(key);
 
+    if (state.screen === "help") {
+      if (["?", "escape", "enter"].includes(key)) {
+        state.screen = state.helpReturnScreen;
+        announce(state.screen === "paused" ? "Paused. Press P or Escape to resume." : level.instruction);
+      }
+      return;
+    }
+
     if (key === "m") {
       toggleSound();
+      return;
+    }
+
+    if (key === "?" && ["playing", "paused"].includes(state.screen)) {
+      state.helpReturnScreen = state.screen;
+      state.screen = "help";
+      announce("Field guide open. Press ? or Escape to return.");
       return;
     }
 
@@ -538,6 +554,10 @@
     else {
       drawWorld();
       if (state.screen === "paused") drawOverlay("SHIFT PAUSED", "Take a breath, miner.", "PRESS P TO RESUME");
+      if (state.screen === "help") {
+        drawOverlay("FIELD GUIDE", "Pressure systems and controls", "PRESS ? / ENTER / ESC TO RETURN");
+        drawHelp();
+      }
       if (state.screen === "level-complete") drawOverlay("SECTOR CLEAR", `${level.name} complete`, "PRESS ENTER FOR THE NEXT SECTOR");
       if (state.screen === "game-over") drawOverlay("SHIFT FAILED", state.message, "PRESS R TO RETRY THIS SECTOR");
       if (state.screen === "victory") drawOverlay("MINE ESCAPED", "All five pressure sectors stabilized.", "PRESS ENTER FOR THE LEVEL TERMINAL");
@@ -867,6 +887,20 @@
     const label = record ? "NEW SECTOR RECORD" : `BEST ${formatTime(bestTime)}`;
     drawText(`TIME ${formatTime(elapsedTime)}  ·  +${points} POINTS  ·  ${label}`,
       WIDTH / 2, HEIGHT / 2 + 76, 13, "#b8cbdc", "center");
+  }
+
+  function drawHelp() {
+    const lines = [
+      "MOVE  —  LEFT / RIGHT ARROWS OR A / D",
+      "JUMP  —  SPACE, UP ARROW, OR W",
+      "VALVES  —  E RAISES PRESSURE; SHIFT+E LOWERS IT",
+      "MANOMETERS  —  MATCH EVERY TANK'S TARGET; WATCH LINK STRAIN",
+      "BARRIERS  —  RED AND AMBER BLOCK; CROSS DURING CYAN",
+      "ORE  —  JUMP OVER MOVING ROCKS; R RESTARTS THIS SECTOR",
+    ];
+    lines.forEach((line, index) => {
+      drawText(line, WIDTH / 2, HEIGHT / 2 + 70 + index * 23, 12, "#d0dfec", "center");
+    });
   }
 
   function drawText(text, x, y, size, color, align = "left", weight = 600) {

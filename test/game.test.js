@@ -437,6 +437,21 @@ test("ore collisions apply a brief, visible knockback effect", () => {
   assert.ok(game.strokeColors.includes("#fff0c2"));
 });
 
+test("field guide suspends gameplay and returns to the previous screen", () => {
+  const game = createGame();
+  game.press("Enter");
+  game.press("?");
+  assert.match(game.status.textContent, /Field guide open/);
+  game.advance(120000);
+  game.press("Escape");
+  assert.match(game.status.textContent, /Set tank A to 2 bar/);
+
+  game.press("p");
+  game.press("?");
+  game.press("Escape");
+  assert.match(game.status.textContent, /Paused/);
+});
+
 test("reduced-motion preference removes gait movement without disabling play", () => {
   const game = createGame(new Map(), { reducedMotion: true });
   game.press("Enter");

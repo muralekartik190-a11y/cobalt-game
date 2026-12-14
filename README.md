@@ -17,6 +17,7 @@ are required. The game also works from a local static web server.
 | E | Increase pressure at the nearest valve |
 | Shift + E | Decrease pressure at the nearest valve |
 | P or Escape | Pause or resume |
+| ? | Open the field guide during a shift or pause |
 | R | Restart the current sector |
 | Enter | Start, continue, or resume from a result screen |
 | Left / Right arrows or A / D | Select an unlocked sector on the title screen |
