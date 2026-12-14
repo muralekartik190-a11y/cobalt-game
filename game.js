@@ -265,12 +265,21 @@
   }
 
   function getBarrierState(barrier) {
+    return getBarrierInfo(barrier).state;
+  }
+
+  function getBarrierInfo(barrier) {
     let cycleTime = (state.elapsed + barrier.offset) % CYCLE_DURATION;
     for (let index = 0; index < BARRIER_STATES.length; index += 1) {
-      if (cycleTime < BARRIER_STATES[index].duration) return BARRIER_STATES[index];
+      if (cycleTime < BARRIER_STATES[index].duration) {
+        return {
+          state: BARRIER_STATES[index],
+          timeRemaining: BARRIER_STATES[index].duration - cycleTime,
+        };
+      }
       cycleTime -= BARRIER_STATES[index].duration;
     }
-    return BARRIER_STATES[BARRIER_STATES.length - 1];
+    return { state: BARRIER_STATES[0], timeRemaining: BARRIER_STATES[0].duration };
   }
 
   function update(delta) {
@@ -558,16 +567,21 @@
   }
 
   function drawBarrier(barrier) {
-    const barrierState = getBarrierState(barrier);
+    const { state: barrierState, timeRemaining } = getBarrierInfo(barrier);
     const top = FLOOR_Y - 150;
-    context.globalAlpha = 0.84;
+    const pulse = 0.78 + (Math.sin(state.elapsed * 7) + 1) * 0.08;
+    context.globalAlpha = pulse;
     context.fillStyle = barrierState.color;
     context.fillRect(barrier.x, top, 24, 150);
     context.globalAlpha = 1;
+    const highlightY = top + (state.elapsed * 65) % 142;
+    context.fillStyle = "rgba(255, 255, 255, 0.24)";
+    context.fillRect(barrier.x + 4, highlightY, 16, 3);
     context.fillStyle = "#091725";
     context.fillRect(barrier.x - 7, top - 8, 38, 8);
     context.fillRect(barrier.x - 7, FLOOR_Y, 38, 8);
-    drawText(barrierState.name, barrier.x + 12, top - 18, 10, barrierState.color, "center");
+    drawText(`${barrierState.name} ${timeRemaining.toFixed(1)}S`,
+      barrier.x + 12, top - 18, 10, barrierState.color, "center");
   }
 
   function drawOre(hazard, index) {

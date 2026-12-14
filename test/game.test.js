@@ -12,12 +12,16 @@ function createGame(storage = new Map()) {
   const listeners = new Map();
   const scheduledFrames = [];
   const renderedText = new Set();
+  const lastFrameText = new Set();
   const rectangles = [];
   const rectangleColors = [];
   const status = { textContent: "Ready for your shift." };
   let timestamp = 0;
   const context = {
-    createLinearGradient: () => ({ addColorStop() {} }),
+    createLinearGradient() {
+      lastFrameText.clear();
+      return { addColorStop() {} };
+    },
     fillRect(...coordinates) {
       rectangles.push(coordinates);
       rectangleColors.push(this.fillStyle);
@@ -38,6 +42,7 @@ function createGame(storage = new Map()) {
     setTransform() {},
     fillText(text) {
       renderedText.add(String(text));
+      lastFrameText.add(String(text));
     },
   };
   const canvas = {
@@ -112,6 +117,7 @@ function createGame(storage = new Map()) {
     canvas,
     keyDown,
     keyUp,
+    lastFrameText,
     move,
     press,
     rectangleColors,
@@ -236,4 +242,19 @@ test("tank fluid display eases toward the selected pressure", () => {
   const initialFlowHeight = fluidHeight();
   game.advance(200);
   assert.ok(fluidHeight() > initialFlowHeight);
+});
+
+test("barriers show their color state and countdown through each phase", () => {
+  const storage = new Map([
+    ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 2, score: 0 })],
+  ]);
+  const game = createGame(storage);
+  game.press("Enter");
+  game.advance(20);
+  assert.ok([...game.lastFrameText].some((text) => text.startsWith("RED ")));
+
+  game.advance(2000);
+  assert.ok([...game.lastFrameText].some((text) => text.startsWith("AMBER ")));
+  game.advance(1600);
+  assert.ok([...game.lastFrameText].some((text) => text.startsWith("CYAN ")));
 });
