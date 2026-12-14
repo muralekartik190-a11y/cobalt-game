@@ -7,32 +7,114 @@
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
   const FLOOR_Y = 540;
+  const PROGRESS_KEY = "cobalt-pressure-mine-escape";
   const keys = new Set();
+  const LEVELS = [
+    {
+      name: "Pressure Training",
+      instruction: "Set tank A to 2 bar, then reach the airlock.",
+      timeLimit: 100,
+      targets: [2],
+      valves: [350],
+      tanks: [540],
+      links: [],
+      barriers: [],
+      hazards: [],
+      platforms: [{ x: 170, y: 430, width: 150 }],
+    },
+    {
+      name: "Barrier Timing",
+      instruction: "Set tank A to 3 bar. Cross the timed barrier when it turns cyan.",
+      timeLimit: 115,
+      targets: [3],
+      valves: [330],
+      tanks: [500],
+      links: [],
+      barriers: [{ x: 700, offset: 1.4 }],
+      hazards: [],
+      platforms: [{ x: 180, y: 445, width: 120 }, { x: 445, y: 465, width: 105 }],
+    },
+    {
+      name: "Linked Tank Network",
+      instruction: "Balance both linked tanks at 2 bar before the pressure strain peaks.",
+      timeLimit: 140,
+      targets: [2, 2],
+      valves: [300, 625],
+      tanks: [430, 770],
+      links: [[0, 1]],
+      barriers: [],
+      hazards: [],
+      platforms: [{ x: 180, y: 455, width: 135 }, { x: 480, y: 425, width: 115 }, { x: 730, y: 465, width: 120 }],
+    },
+    {
+      name: "Magnetic Mine",
+      instruction: "Balance both tanks. Jump over loose ore during magnetic tremors.",
+      timeLimit: 155,
+      targets: [3, 3],
+      valves: [285, 620],
+      tanks: [410, 770],
+      links: [[0, 1]],
+      barriers: [{ x: 835, offset: 3.2 }],
+      hazards: [{ x: 490, range: 95, speed: 1.7 }, { x: 690, range: 65, speed: 2.2 }],
+      platforms: [{ x: 170, y: 460, width: 120 }, { x: 430, y: 430, width: 110 }, { x: 675, y: 455, width: 120 }],
+      tremors: true,
+    },
+    {
+      name: "Final Pressure Crisis",
+      instruction: "Equalize all three linked tanks and reach the airlock before blowout.",
+      timeLimit: 180,
+      targets: [2, 3, 3],
+      valves: [240, 475, 710],
+      tanks: [350, 575, 800],
+      links: [[0, 1], [1, 2]],
+      barriers: [{ x: 590, offset: 0.7 }, { x: 865, offset: 4.4 }],
+      hazards: [{ x: 430, range: 70, speed: 2 }, { x: 750, range: 55, speed: 2.5 }],
+      platforms: [{ x: 130, y: 455, width: 120 }, { x: 365, y: 430, width: 110 }, { x: 615, y: 460, width: 110 }],
+      tremors: true,
+    },
+  ];
+  const BARRIER_STATES = [
+    { name: "RED", color: "#ff5364", duration: 3.2 },
+    { name: "AMBER", color: "#f7b84f", duration: 1.4 },
+    { name: "CYAN", color: "#4ee2d0", duration: 2.4 },
+  ];
+  const CYCLE_DURATION = BARRIER_STATES.reduce((sum, item) => sum + item.duration, 0);
+  const TREMOR_PERIOD = 9;
+  const TREMOR_DURATION = 2;
+  const LINK_STRAIN_WARNING = 12;
+  const PRESSURE_BLOWOUT_LIMIT = 24;
 
   if (!context) {
     throw new Error("This browser does not support the 2D canvas context.");
   }
 
-  const level = {
-    name: "Pressure Training",
-    instruction: "Set the tank to 2 bar, then reach the exit.",
-    timeLimit: 90,
-    target: 2,
-    valve: { x: 390, y: FLOOR_Y },
-    tank: { x: 550, y: FLOOR_Y, pressure: 0 },
-    platforms: [
-      { x: 170, y: 430, width: 150 },
-      { x: 650, y: 455, width: 145 },
-    ],
-  };
+  function readProgress() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY) || "{}");
+      const unlockedLevel = Number(saved.unlockedLevel);
+      return {
+        unlockedLevel: Number.isInteger(unlockedLevel) ? Math.min(5, Math.max(1, unlockedLevel)) : 1,
+        score: Number.isFinite(saved.score) ? Math.max(0, saved.score) : 0,
+      };
+    } catch (error) {
+      return { unlockedLevel: 1, score: 0 };
+    }
+  }
 
+  const progress = readProgress();
   const state = {
     screen: "title",
+    levelIndex: progress.unlockedLevel - 1,
+    unlockedLevel: progress.unlockedLevel,
     elapsed: 0,
-    score: 0,
+    score: progress.score,
     message: "",
+    strain: 0,
     player: createPlayer(),
+    tanks: [],
+    lastHazardHit: -Infinity,
   };
+  let level = LEVELS[state.levelIndex];
 
   function createPlayer() {
     return { x: 70, y: FLOOR_Y - 42, width: 28, height: 42, vx: 0, vy: 0, grounded: true };
@@ -42,17 +124,36 @@
     if (status.textContent !== message) status.textContent = message;
   }
 
-  function resetLevel() {
-    state.elapsed = 0;
-    state.player = createPlayer();
-    level.tank.pressure = 0;
-    state.screen = "playing";
-    state.message = level.instruction;
-    announce(state.message);
+  function saveProgress() {
+    try {
+      window.localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+        unlockedLevel: state.unlockedLevel,
+        score: state.score,
+      }));
+      return true;
+    } catch (error) {
+      announce("Progress could not be saved in this browser.");
+      return false;
+    }
   }
 
-  function begin() {
-    resetLevel();
+  function startLevel(index) {
+    state.levelIndex = index;
+    level = LEVELS[index];
+    state.elapsed = 0;
+    state.strain = 0;
+    state.player = createPlayer();
+    state.tanks = level.targets.map((target, tankIndex) => ({
+      x: level.tanks[tankIndex],
+      y: FLOOR_Y,
+      pressure: 0,
+      target,
+    }));
+    state.screen = "playing";
+    state.message = level.instruction;
+    state.lastHazardHit = -Infinity;
+    announce(state.message);
+    canvas.focus();
   }
 
   function handleKeyDown(event) {
@@ -61,8 +162,14 @@
     if (keys.has(key)) return;
     keys.add(key);
 
-    if (state.screen === "title" && (key === "enter" || key === " ")) {
-      begin();
+    if (state.screen === "title") {
+      if (/^[1-5]$/.test(key) && Number(key) <= state.unlockedLevel) {
+        state.levelIndex = Number(key) - 1;
+        level = LEVELS[state.levelIndex];
+        announce(`Selected level ${key}: ${level.name}. Press Enter to deploy.`);
+      } else if (key === "enter" || key === " ") {
+        startLevel(state.levelIndex);
+      }
       return;
     }
 
@@ -71,18 +178,30 @@
         state.screen = "paused";
         announce("Paused. Press P or Escape to resume.");
       } else if (key === "r") {
-        resetLevel();
+        startLevel(state.levelIndex);
       } else if (key === "e") {
         adjustPressure(event.shiftKey ? -1 : 1);
       } else if ((key === " " || key === "arrowup" || key === "w") && state.player.grounded) {
-        state.player.vy = -620;
+        state.player.vy = -640;
         state.player.grounded = false;
       }
-    } else if (state.screen === "paused" && (key === "p" || key === "escape" || key === "enter")) {
+      return;
+    }
+
+    if (state.screen === "paused" && (key === "p" || key === "escape" || key === "enter")) {
       state.screen = "playing";
       announce(level.instruction);
-    } else if (["level-complete", "game-over"].includes(state.screen) && (key === "enter" || key === "r")) {
-      begin();
+    } else if (state.screen === "level-complete" && key === "enter") {
+      startLevel(state.levelIndex + 1);
+    } else if (state.screen === "victory" && key === "enter") {
+      state.levelIndex = state.unlockedLevel - 1;
+      level = LEVELS[state.levelIndex];
+      state.screen = "title";
+      announce("All mine sectors clear. Press Enter to run another shift.");
+    } else if (["level-complete", "game-over"].includes(state.screen) && key === "r") {
+      startLevel(state.levelIndex);
+    } else if (state.screen === "game-over" && key === "enter") {
+      startLevel(state.levelIndex);
     }
   }
 
@@ -91,19 +210,45 @@
   }
 
   function adjustPressure(direction) {
-    const player = state.player;
-    if (Math.abs(player.x + player.width / 2 - level.valve.x) > 65) {
-      announce("Move close to the pressure valve to operate it.");
+    const playerCenter = state.player.x + state.player.width / 2;
+    const valveIndex = level.valves.findIndex((x) => Math.abs(playerCenter - x) <= 68);
+    if (valveIndex < 0) {
+      announce("Move close to a pressure valve to operate it.");
       return;
     }
-    level.tank.pressure = Math.max(0, Math.min(5, level.tank.pressure + direction));
-    announce(`Tank pressure set to ${level.tank.pressure} bar.`);
-    if (level.tank.pressure === level.target) {
-      state.message = "Pressure equalized. Reach the airlock.";
-      announce(state.message);
+
+    const tank = state.tanks[valveIndex];
+    tank.pressure = Math.max(0, Math.min(5, tank.pressure + direction));
+    const linkedStrain = getMaximumLinkedDifference();
+    const reading = `Tank ${String.fromCharCode(65 + valveIndex)} set to ${tank.pressure} bar.`;
+    if (linkedStrain > 1) {
+      state.message = `WARNING: Linked tanks differ by ${linkedStrain} bar. Equalize now!`;
+      announce(`${reading} ${state.message}`);
+    } else if (areTanksBalanced()) {
+      state.message = "Pressure balanced. Reach the airlock.";
+      announce(`${reading} ${state.message}`);
     } else {
       state.message = level.instruction;
+      announce(reading);
     }
+  }
+
+  function areTanksBalanced() {
+    return state.tanks.every((tank) => tank.pressure === tank.target);
+  }
+
+  function getMaximumLinkedDifference() {
+    return level.links.reduce((maximum, [left, right]) =>
+      Math.max(maximum, Math.abs(state.tanks[left].pressure - state.tanks[right].pressure)), 0);
+  }
+
+  function getBarrierState(barrier) {
+    let cycleTime = (state.elapsed + barrier.offset) % CYCLE_DURATION;
+    for (let index = 0; index < BARRIER_STATES.length; index += 1) {
+      if (cycleTime < BARRIER_STATES[index].duration) return BARRIER_STATES[index];
+      cycleTime -= BARRIER_STATES[index].duration;
+    }
+    return BARRIER_STATES[BARRIER_STATES.length - 1];
   }
 
   function update(delta) {
@@ -111,22 +256,39 @@
     state.elapsed += delta;
     if (state.elapsed >= level.timeLimit) {
       state.screen = "game-over";
-      announce("Shift timed out. Press R to retry.");
+      state.message = "Shift timed out. Press R to retry this sector.";
+      announce(state.message);
+      return;
+    }
+
+    const difference = getMaximumLinkedDifference();
+    state.strain = difference > 1 ? state.strain + delta : Math.max(0, state.strain - delta * 1.5);
+    if (state.strain >= LINK_STRAIN_WARNING && difference > 1 && !state.message.startsWith("PRESSURE WARNING")) {
+      state.message = "PRESSURE WARNING: linked tanks are approaching blowout pressure.";
+      announce(state.message);
+    }
+    if (state.strain >= PRESSURE_BLOWOUT_LIMIT) {
+      state.screen = "game-over";
+      state.message = "PRESSURE BLOWOUT! Press R to stabilize and retry.";
+      announce(state.message);
       return;
     }
 
     const player = state.player;
     const movingLeft = keys.has("arrowleft") || keys.has("a");
     const movingRight = keys.has("arrowright") || keys.has("d");
-    player.vx = (Number(movingRight) - Number(movingLeft)) * 245;
+    const tremorActive = Boolean(level.tremors) && state.elapsed % TREMOR_PERIOD < TREMOR_DURATION;
+    const speed = tremorActive ? 178 : 245;
+    player.vx = (Number(movingRight) - Number(movingLeft)) * speed;
+    const previousX = player.x;
     player.x += player.vx * delta;
     player.x = Math.max(16, Math.min(WIDTH - player.width - 16, player.x));
+    resolveBarrierCollision(previousX);
 
     const previousBottom = player.y + player.height;
     player.vy = Math.min(player.vy + 1650 * delta, 900);
     player.y += player.vy * delta;
     player.grounded = false;
-
     if (player.y + player.height >= FLOOR_Y) {
       player.y = FLOOR_Y - player.height;
       player.vy = 0;
@@ -134,35 +296,90 @@
     }
     for (const platform of level.platforms) {
       const bottom = player.y + player.height;
-      if (
-        player.vy >= 0 &&
-        previousBottom <= platform.y &&
-        bottom >= platform.y &&
-        player.x + player.width > platform.x &&
-        player.x < platform.x + platform.width
-      ) {
+      const horizontalOverlap = player.x + player.width > platform.x && player.x < platform.x + platform.width;
+      if (!horizontalOverlap) continue;
+      if (player.vy >= 0 && previousBottom <= platform.y && bottom >= platform.y) {
         player.y = platform.y - player.height;
         player.vy = 0;
         player.grounded = true;
       }
     }
 
-    if (level.tank.pressure === level.target && player.x + player.width >= WIDTH - 58) {
+    resolveOreCollision();
+    if (areTanksBalanced() && player.x + player.width >= WIDTH - 58) completeLevel();
+  }
+
+  function resolveBarrierCollision(previousX) {
+    const player = state.player;
+    const barrier = level.barriers.find((item) =>
+      getBarrierState(item).name !== "CYAN" &&
+      player.x + player.width > item.x &&
+      player.x < item.x + 24 &&
+      player.y + player.height > FLOOR_Y - 150 &&
+      player.y < FLOOR_Y);
+    if (!barrier) return;
+    player.x = previousX;
+    player.vx = 0;
+    if (getBarrierState(barrier).name === "RED") {
+      state.message = "Barrier RED: hold position until it cycles to cyan.";
+    }
+  }
+
+  function resolveOreCollision() {
+    if (!level.hazards.length || state.elapsed - state.lastHazardHit < 1.2) return;
+    const player = state.player;
+    const hit = level.hazards.some((hazard, index) => {
+      const position = getHazardPosition(hazard, index);
+      const horizontal = player.x + player.width > position - 18 && player.x < position + 18;
+      const vertical = player.y + player.height > FLOOR_Y - 26;
+      return horizontal && vertical;
+    });
+    if (!hit) return;
+    state.lastHazardHit = state.elapsed;
+    state.elapsed = Math.min(level.timeLimit - 1, state.elapsed + 3);
+    player.x = Math.max(16, player.x - 96);
+    player.y = FLOOR_Y - player.height;
+    player.vy = 0;
+    player.grounded = true;
+    state.message = "Ore tremor! You were knocked back. Jump over loose cobalt.";
+    announce(state.message);
+  }
+
+  function getHazardPosition(hazard, index) {
+    const phase = Math.sin(state.elapsed * hazard.speed + index * 2.4);
+    return hazard.x + phase * hazard.range;
+  }
+
+  function completeLevel() {
+    const remaining = Math.max(0, Math.ceil(level.timeLimit - state.elapsed));
+    state.score += remaining * 10 + state.tanks.reduce((sum, tank) => sum + (tank.pressure === tank.target ? 25 : 0), 0);
+    state.unlockedLevel = Math.min(5, Math.max(state.unlockedLevel, state.levelIndex + 2));
+    saveProgress();
+    if (state.levelIndex === LEVELS.length - 1) {
+      state.screen = "victory";
+      announce("Mine escaped! All five sectors complete. Press Enter for the level terminal.");
+    } else {
       state.screen = "level-complete";
-      state.score += Math.max(0, Math.ceil(level.timeLimit - state.elapsed));
-      announce("Pressure Training complete. Press Enter to play again.");
+      announce(`${level.name} complete. Sector ${state.levelIndex + 2} unlocked. Press Enter to continue.`);
     }
   }
 
   function draw() {
+    const tremorActive = state.screen === "playing" && level.tremors && state.elapsed % TREMOR_PERIOD < TREMOR_DURATION;
+    const shakeX = tremorActive ? Math.sin(state.elapsed * 41) * 4 : 0;
+    const shakeY = tremorActive ? Math.cos(state.elapsed * 37) * 3 : 0;
+    context.save();
+    context.translate(shakeX, shakeY);
     drawMine();
-    if (state.screen === "title") drawOverlay("COBALT PRESSURE", "MINE ESCAPE", "PRESS ENTER TO START");
+    if (state.screen === "title") drawTitle();
     else {
       drawWorld();
       if (state.screen === "paused") drawOverlay("SHIFT PAUSED", "Take a breath, miner.", "PRESS P TO RESUME");
-      if (state.screen === "level-complete") drawOverlay("LEVEL CLEAR", "Pressure Training complete", "PRESS ENTER TO RESTART");
-      if (state.screen === "game-over") drawOverlay("SHIFT FAILED", "The mine is still waiting.", "PRESS R TO RETRY");
+      if (state.screen === "level-complete") drawOverlay("SECTOR CLEAR", `${level.name} complete`, "PRESS ENTER FOR THE NEXT SECTOR");
+      if (state.screen === "game-over") drawOverlay("SHIFT FAILED", state.message, "PRESS R TO RETRY THIS SECTOR");
+      if (state.screen === "victory") drawOverlay("MINE ESCAPED", "All five pressure sectors stabilized.", "PRESS ENTER FOR THE LEVEL TERMINAL");
     }
+    context.restore();
   }
 
   function drawMine() {
@@ -171,7 +388,6 @@
     gradient.addColorStop(1, "#07111d");
     context.fillStyle = gradient;
     context.fillRect(0, 0, WIDTH, HEIGHT);
-
     context.fillStyle = "#132b42";
     for (let i = 0; i < 15; i += 1) {
       const x = (i * 97 + 23) % WIDTH;
@@ -180,6 +396,14 @@
       context.arc(x, y, 2 + (i % 3), 0, Math.PI * 2);
       context.fill();
     }
+  }
+
+  function drawTitle() {
+    drawOverlay("COBALT PRESSURE", "MINE ESCAPE", `PRESS ENTER TO DEPLOY · ${state.unlockedLevel}/5 SECTORS UNLOCKED`);
+    drawText("ARROWS / A D MOVE  ·  SPACE JUMP  ·  E USE VALVE  ·  SHIFT+E LOWER", WIDTH / 2, HEIGHT / 2 + 87, 13, "#b4c6d6", "center");
+    drawText("Balance the U-tube manometers, mind the barriers, escape the mine.", WIDTH / 2, HEIGHT / 2 + 112, 13, "#91a9bf", "center");
+    drawText(`BEST SHIFT SCORE  ${state.score}`, WIDTH / 2, HEIGHT / 2 + 143, 12, "#f1c36d", "center");
+    drawText("PRESS 1–5 TO SELECT AN UNLOCKED SECTOR", WIDTH / 2, HEIGHT / 2 + 170, 11, "#708ba3", "center");
   }
 
   function drawWorld() {
@@ -195,86 +419,131 @@
       context.fillRect(platform.x, platform.y, platform.width, 3);
     }
 
-    drawTank(level.tank);
-    drawManometer(level.tank.pressure, level.target, 500, 300);
-    drawValve(level.valve.x, level.valve.y);
+    for (let index = 0; index < state.tanks.length; index += 1) {
+      drawTank(state.tanks[index], index);
+    }
+    drawPressureLinks();
+    for (let index = 0; index < level.valves.length; index += 1) drawValve(level.valves[index], index);
+    for (const barrier of level.barriers) drawBarrier(barrier);
+    for (let index = 0; index < level.hazards.length; index += 1) drawOre(level.hazards[index], index);
     drawExit();
     drawPlayer();
     drawHud();
   }
 
-  function drawTank(tank) {
+  function drawTank(tank, index) {
     context.fillStyle = "#183d55";
-    context.fillRect(tank.x - 34, tank.y - 112, 68, 112);
+    context.fillRect(tank.x - 31, tank.y - 100, 62, 100);
     context.strokeStyle = "#56c9e6";
     context.lineWidth = 3;
-    context.strokeRect(tank.x - 34, tank.y - 112, 68, 112);
+    context.strokeRect(tank.x - 31, tank.y - 100, 62, 100);
     context.fillStyle = "#0a1927";
-    context.fillRect(tank.x - 8, tank.y - 95, 16, 68);
-    const fillHeight = (tank.pressure / 5) * 64;
-    context.fillStyle = "#36b9d1";
-    context.fillRect(tank.x - 6, tank.y - 29 - fillHeight, 12, fillHeight);
-    drawText(`${tank.pressure} BAR`, tank.x, tank.y - 119, 12, "#d8efff", "center");
+    context.fillRect(tank.x - 8, tank.y - 85, 16, 58);
+    const fillHeight = (tank.pressure / 5) * 54;
+    context.fillStyle = tank.pressure > 4 ? "#ff5364" : "#36b9d1";
+    context.fillRect(tank.x - 6, tank.y - 27 - fillHeight, 12, fillHeight);
+    drawText(`TANK ${String.fromCharCode(65 + index)}`, tank.x, tank.y - 107, 10, "#d8efff", "center");
+    drawText(`${tank.pressure} / ${tank.target} BAR`, tank.x, tank.y - 10, 10, "#b8cbdc", "center");
   }
 
-  function drawManometer(leftPressure, referencePressure, x, y) {
-    const maximumHeight = 66;
-    const leftLevel = y - 15 - (leftPressure / 5) * maximumHeight;
-    const rightLevel = y - 15 - (referencePressure / 5) * maximumHeight;
-    const bottom = y + 18;
+  function drawPressureLinks() {
+    if (level.links.length) {
+      for (let index = 0; index < level.links.length; index += 1) {
+        const [left, right] = level.links[index];
+        drawManometer(state.tanks[left].pressure, state.tanks[right].pressure, 475 + index * 130, 300,
+          `LINK ${String.fromCharCode(65 + left)}–${String.fromCharCode(65 + right)}`);
+      }
+    } else {
+      drawManometer(state.tanks[0].pressure, state.tanks[0].target, 510, 300, "COBALT-ALLOY U-TUBE");
+    }
+  }
 
+  function drawManometer(leftPressure, rightPressure, x, y, label) {
+    const maximumHeight = 60;
+    const leftLevel = y - 15 - (leftPressure / 5) * maximumHeight;
+    const rightLevel = y - 15 - (rightPressure / 5) * maximumHeight;
+    const bottom = y + 18;
     context.strokeStyle = "#8197a9";
-    context.lineWidth = 12;
+    context.lineWidth = 10;
     context.lineCap = "round";
     context.beginPath();
-    context.moveTo(x - 34, y - 78);
-    context.lineTo(x - 34, y);
-    context.quadraticCurveTo(x - 34, bottom, x, bottom);
-    context.quadraticCurveTo(x + 34, bottom, x + 34, y);
-    context.lineTo(x + 34, y - 78);
+    context.moveTo(x - 30, y - 70);
+    context.lineTo(x - 30, y);
+    context.quadraticCurveTo(x - 30, bottom, x, bottom);
+    context.quadraticCurveTo(x + 30, bottom, x + 30, y);
+    context.lineTo(x + 30, y - 70);
     context.stroke();
-
     context.strokeStyle = "#163c55";
-    context.lineWidth = 5;
+    context.lineWidth = 4;
     context.beginPath();
-    context.moveTo(x - 34, y - 75);
-    context.lineTo(x - 34, leftLevel);
-    context.lineTo(x - 25, bottom);
-    context.lineTo(x + 25, bottom);
-    context.lineTo(x + 34, rightLevel);
-    context.lineTo(x + 34, y - 75);
+    context.moveTo(x - 30, y - 68);
+    context.lineTo(x - 30, leftLevel);
+    context.lineTo(x - 22, bottom);
+    context.lineTo(x + 22, bottom);
+    context.lineTo(x + 30, rightLevel);
+    context.lineTo(x + 30, y - 68);
     context.stroke();
-
-    context.fillStyle = leftPressure === referencePressure ? "#55e0c1" : "#f2b860";
-    context.fillRect(x - 41, leftLevel - 2, 14, 4);
-    context.fillRect(x + 27, rightLevel - 2, 14, 4);
-    drawText("COBALT-ALLOY U-TUBE", x, y - 98, 11, "#b8cbdc", "center");
-    const difference = leftPressure - referencePressure;
-    drawText(`ΔP ${difference > 0 ? "+" : ""}${difference} BAR`, x, bottom + 32, 12,
-      difference === 0 ? "#55e0c1" : "#f2b860", "center");
+    const difference = leftPressure - rightPressure;
+    const balanced = difference === 0;
+    context.fillStyle = balanced ? "#55e0c1" : "#f2b860";
+    context.fillRect(x - 36, leftLevel - 2, 12, 4);
+    context.fillRect(x + 24, rightLevel - 2, 12, 4);
+    drawText(label, x, y - 87, 10, "#b8cbdc", "center");
+    drawText(`ΔP ${difference > 0 ? "+" : ""}${difference} BAR`, x, bottom + 24, 11,
+      balanced ? "#55e0c1" : "#f2b860", "center");
   }
 
-  function drawValve(x, y) {
+  function drawValve(x, index) {
+    const y = FLOOR_Y;
     context.strokeStyle = "#8eb2c7";
     context.lineWidth = 5;
     context.beginPath();
     context.moveTo(x, y);
-    context.lineTo(x, y - 45);
+    context.lineTo(x, y - 42);
     context.stroke();
     context.fillStyle = "#f0ac51";
     context.beginPath();
-    context.arc(x, y - 51, 15, 0, Math.PI * 2);
+    context.arc(x, y - 48, 14, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = "#1a2834";
-    context.fillRect(x - 10, y - 53, 20, 4);
-    drawText("E  VALVE", x, y - 78, 11, "#f5d6a5", "center");
+    context.fillRect(x - 9, y - 50, 18, 4);
+    drawText(`E  VALVE ${String.fromCharCode(65 + index)}`, x, y - 72, 10, "#f5d6a5", "center");
+  }
+
+  function drawBarrier(barrier) {
+    const barrierState = getBarrierState(barrier);
+    const top = FLOOR_Y - 150;
+    context.globalAlpha = 0.84;
+    context.fillStyle = barrierState.color;
+    context.fillRect(barrier.x, top, 24, 150);
+    context.globalAlpha = 1;
+    context.fillStyle = "#091725";
+    context.fillRect(barrier.x - 7, top - 8, 38, 8);
+    context.fillRect(barrier.x - 7, FLOOR_Y, 38, 8);
+    drawText(barrierState.name, barrier.x + 12, top - 18, 10, barrierState.color, "center");
+  }
+
+  function drawOre(hazard, index) {
+    const x = getHazardPosition(hazard, index);
+    context.fillStyle = "#71869a";
+    context.beginPath();
+    context.moveTo(x - 18, FLOOR_Y);
+    context.lineTo(x - 13, FLOOR_Y - 20);
+    context.lineTo(x + 2, FLOOR_Y - 28);
+    context.lineTo(x + 19, FLOOR_Y - 13);
+    context.lineTo(x + 17, FLOOR_Y);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#45a9ca";
+    context.fillRect(x - 4, FLOOR_Y - 14, 8, 5);
   }
 
   function drawExit() {
-    context.strokeStyle = level.tank.pressure === level.target ? "#50e4c2" : "#596b79";
+    const unlocked = areTanksBalanced();
+    context.strokeStyle = unlocked ? "#50e4c2" : "#596b79";
     context.lineWidth = 4;
     context.strokeRect(WIDTH - 58, FLOOR_Y - 95, 36, 95);
-    context.fillStyle = level.tank.pressure === level.target ? "#50e4c2" : "#8798a5";
+    context.fillStyle = unlocked ? "#50e4c2" : "#8798a5";
     context.beginPath();
     context.arc(WIDTH - 31, FLOOR_Y - 47, 3, 0, Math.PI * 2);
     context.fill();
@@ -294,38 +563,51 @@
   function drawHud() {
     context.fillStyle = "#091725e8";
     context.fillRect(0, 0, WIDTH, 76);
-    drawText("LEVEL 1 / 5", 26, 29, 13, "#6fd5ed");
-    drawText(level.name.toUpperCase(), 26, 53, 17, "#e5f2ff");
-    drawText(`TARGET  ${level.target} BAR`, 410, 31, 13, "#f1c36d");
-    drawText(`TIME  ${formatTime(Math.max(0, level.timeLimit - state.elapsed))}`, 806, 31, 14, "#e5f2ff");
-    drawText(`SCORE  ${state.score}`, 806, 55, 12, "#91a9bf");
-    drawText(level.tank.pressure === level.target ? "PRESSURE BALANCED" : "PRESSURE DIFFERENCE", 410, 54, 12,
-      level.tank.pressure === level.target ? "#50e4c2" : "#9bb0c4");
-    drawText(state.message, WIDTH / 2, HEIGHT - 23, 13, "#b8cbdc", "center");
+    drawText(`SECTOR ${state.levelIndex + 1} / 5`, 25, 27, 12, "#6fd5ed");
+    drawText(level.name.toUpperCase(), 25, 51, 16, "#e5f2ff");
+    drawText(`TANKS BALANCED  ${state.tanks.filter((tank) => tank.pressure === tank.target).length}/${state.tanks.length}`,
+      410, 28, 12, areTanksBalanced() ? "#50e4c2" : "#f1c36d");
+    drawText(`TIME  ${formatTime(Math.max(0, level.timeLimit - state.elapsed))}`, 805, 28, 13, "#e5f2ff");
+    drawText(`SCORE  ${state.score}`, 805, 52, 11, "#91a9bf");
+    if (level.barriers.length) {
+      const states = level.barriers.map((barrier) => getBarrierState(barrier).name);
+      drawText(`BARRIERS  ${states.join(" / ")}`, 410, 51, 11, "#f2b860");
+    } else {
+      drawText(state.message, 410, 51, 11, "#91a9bf");
+    }
+    if (level.links.length) {
+      drawText(`LINK STRAIN  ${Math.ceil(state.strain)} / ${PRESSURE_BLOWOUT_LIMIT}`,
+        660, 51, 11, state.strain >= LINK_STRAIN_WARNING ? "#ff6d68" : "#91a9bf");
+    }
+    if (level.tremors) {
+      const active = state.elapsed % TREMOR_PERIOD < TREMOR_DURATION;
+      drawText(active ? "MAGNETIC TREMOR" : "ORE FIELD ACTIVE", 658, 68, 9, active ? "#ff966d" : "#91a9bf");
+    }
+    drawText(state.message, WIDTH / 2, HEIGHT - 23, 12, "#b8cbdc", "center");
   }
 
   function drawOverlay(title, subtitle, prompt) {
     context.fillStyle = "#040a12c9";
     context.fillRect(0, 0, WIDTH, HEIGHT);
-    drawText(title, WIDTH / 2, HEIGHT / 2 - 60, 36, "#e7f6ff", "center", 800);
-    drawText(subtitle, WIDTH / 2, HEIGHT / 2 - 19, 18, "#55d2e8", "center", 600);
-    drawText(prompt, WIDTH / 2, HEIGHT / 2 + 38, 14, "#f1c36d", "center", 700);
-    if (state.screen === "title") {
-      drawText("ARROWS / A D MOVE  ·  SPACE JUMP  ·  E USE VALVE", WIDTH / 2, HEIGHT / 2 + 87, 13, "#b4c6d6", "center");
-      drawText("Match the tank pressure, then make it to the airlock.", WIDTH / 2, HEIGHT / 2 + 112, 13, "#91a9bf", "center");
-    }
+    drawText(title, WIDTH / 2, HEIGHT / 2 - 60, 34, "#e7f6ff", "center", 800);
+    drawText(subtitle, WIDTH / 2, HEIGHT / 2 - 19, 17, "#55d2e8", "center", 600);
+    drawText(prompt, WIDTH / 2, HEIGHT / 2 + 38, 13, "#f1c36d", "center", 700);
   }
 
   function drawText(text, x, y, size, color, align = "left", weight = 600) {
     context.fillStyle = color;
     context.font = `${weight} ${size}px "Segoe UI", system-ui, sans-serif`;
     context.textAlign = align;
-    context.fillText(text, x, y);
+    context.fillText(text, x, y, WIDTH - 32);
   }
 
   function formatTime(seconds) {
     const wholeSeconds = Math.ceil(seconds);
     return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, "0")}`;
+  }
+
+  function clearInput() {
+    keys.clear();
   }
 
   let lastFrame = 0;
@@ -339,6 +621,7 @@
 
   window.addEventListener("keydown", handleKeyDown);
   window.addEventListener("keyup", handleKeyUp);
+  window.addEventListener("blur", clearInput);
   canvas.addEventListener("pointerdown", () => canvas.focus());
   window.requestAnimationFrame(frame);
 })();
