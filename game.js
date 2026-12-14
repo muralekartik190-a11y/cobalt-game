@@ -111,14 +111,17 @@
     try {
       const saved = JSON.parse(window.localStorage.getItem(PROGRESS_KEY) || "{}");
       const unlockedLevel = Number(saved.unlockedLevel);
+      const unlockIsValid = Number.isInteger(unlockedLevel) && unlockedLevel >= 1 && unlockedLevel <= LEVELS.length;
       return {
-        unlockedLevel: Number.isInteger(unlockedLevel) ? Math.min(5, Math.max(1, unlockedLevel)) : 1,
+        unlockedLevel: unlockIsValid ? unlockedLevel : 1,
         score: Number.isFinite(saved.score) ? Math.max(0, saved.score) : 0,
         bestTimes: Array.from({ length: 5 }, (_, index) => {
           const value = Array.isArray(saved.bestTimes) ? saved.bestTimes[index] : null;
           return Number.isFinite(value) && value > 0 ? value : null;
         }),
-        warning: "",
+        warning: saved.unlockedLevel !== undefined && !unlockIsValid
+          ? "Saved sector data was invalid; access reset to sector 1."
+          : "",
       };
     } catch (error) {
       return {
@@ -349,6 +352,7 @@
       state.bestTimes.fill(null);
       state.lastResult = null;
       state.resetConfirmation = false;
+      state.progressWarning = "";
       level = LEVELS[0];
       announce("Campaign progress reset. Sector 1 selected.");
     } catch (error) {

@@ -450,6 +450,19 @@ test("storage failures are reported without preventing a playable session", () =
   assert.match(unwritable.status.textContent, /Progress could not be saved/);
 });
 
+test("invalid saved unlock values cannot bypass sequential progression", () => {
+  const storage = new Map([
+    ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 99, score: -10 })],
+  ]);
+  const game = createGame(storage);
+  assert.match(game.status.textContent, /invalid; access reset to sector 1/);
+  game.advance(20);
+  assert.ok(game.lastFrameText.has("1  OPEN"));
+  assert.ok(game.lastFrameText.has("2  LOCKED"));
+  game.press("Enter");
+  assert.match(game.status.textContent, /Set tank A to 2 bar/);
+});
+
 test("ore collisions apply a brief, visible knockback effect", () => {
   const storage = new Map([
     ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 4, score: 0 })],
