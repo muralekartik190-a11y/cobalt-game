@@ -4,21 +4,35 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#07111f">
-    <title>Cobalt Game</title>
+    <meta name="description" content="Solve pressure puzzles and escape the cobalt mine.">
+    <title>Cobalt Pressure: Mine Escape</title>
     <link rel="stylesheet" href="style.css">
     <script src="game.js" defer></script>
   </head>
   <body>
     <main class="game-shell">
-      <h1>Cobalt Game</h1>
-      <canvas
-        id="game-canvas"
-        width="800"
-        height="500"
-        aria-label="Cobalt Game canvas"
-      >
-        Your browser does not support HTML canvas.
-      </canvas>
+      <header class="game-header">
+        <div>
+          <p class="eyebrow">COBALT MINING DIVISION · SAFETY SIMULATION</p>
+          <h1>Cobalt Pressure <span>Mine Escape</span></h1>
+        </div>
+        <p class="header-mark" aria-hidden="true">CP<span>05</span></p>
+      </header>
+      <section class="game-frame" aria-label="Game area">
+        <canvas
+          id="game-canvas"
+          width="960"
+          height="600"
+          tabindex="0"
+          aria-label="Cobalt Pressure: Mine Escape game canvas. Use arrow keys or A and D to move, Space to jump, and E to use valves."
+        >
+          Your browser does not support HTML canvas. Use a modern browser to play.
+        </canvas>
+      </section>
+      <footer class="game-footer">
+        <p id="game-status" role="status" aria-live="polite">Ready for your shift.</p>
+        <p class="footer-hint">ARROWS / A D MOVE <span>·</span> SPACE JUMP <span>·</span> E USE <span>·</span> P PAUSE</p>
+      </footer>
     </main>
   </body>
 </html>

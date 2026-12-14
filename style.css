@@ -1,8 +1,10 @@
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #07111f;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: #070d17;
   color: #e6f1ff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
 }
 
 * {
@@ -10,27 +12,120 @@
 }
 
 body {
+  min-width: 320px;
   min-height: 100vh;
   margin: 0;
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  padding: clamp(1rem, 3vw, 2.5rem);
+  background:
+    radial-gradient(ellipse at 50% 20%, #12243a 0, transparent 55%),
+    #070d17;
 }
 
 .game-shell {
-  width: min(100%, 800px);
+  width: min(100%, 1120px);
+}
+
+.game-header,
+.game-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.game-header {
+  margin-bottom: 1rem;
+}
+
+.eyebrow,
+.footer-hint,
+.header-mark {
+  color: #88a5c4;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.eyebrow {
+  margin: 0 0 0.4rem;
 }
 
 h1 {
-  margin: 0 0 1rem;
-  font-size: clamp(1.5rem, 5vw, 2rem);
+  margin: 0;
+  font-size: clamp(1.35rem, 4vw, 2.2rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+h1 span {
+  color: #49c9e8;
+}
+
+.header-mark {
+  margin: 0;
+  color: #49c9e8;
+  font-size: 1.2rem;
+}
+
+.header-mark span {
+  display: block;
+  color: #607995;
+  font-size: 0.65rem;
+  text-align: right;
+}
+
+.game-frame {
+  overflow: hidden;
+  border: 1px solid #29415e;
+  border-radius: 0.75rem;
+  background: #0b1c30;
+  box-shadow: 0 1.5rem 5rem #0008;
 }
 
 #game-canvas {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #284361;
-  border-radius: 0.5rem;
-  background: #0b1c30;
+  outline: none;
+}
+
+#game-canvas:focus-visible {
+  box-shadow: inset 0 0 0 3px #49c9e8;
+}
+
+.game-footer {
+  min-height: 3rem;
+  color: #9db1c8;
+  font-size: 0.72rem;
+}
+
+#game-status {
+  margin: 0;
+}
+
+.footer-hint {
+  margin: 0;
+  text-align: right;
+}
+
+.footer-hint span {
+  color: #49c9e8;
+}
+
+@media (max-width: 640px) {
+  .game-header,
+  .game-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .header-mark {
+    display: none;
+  }
+
+  .footer-hint {
+    text-align: left;
+  }
 }
