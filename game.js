@@ -570,6 +570,7 @@
       }
       if (state.screen === "level-complete") drawOverlay("SECTOR CLEAR", `${level.name} complete`, "PRESS ENTER FOR THE NEXT SECTOR");
       if (state.screen === "game-over") drawOverlay("SHIFT FAILED", state.message, "PRESS R TO RETRY THIS SECTOR");
+      if (state.screen === "game-over") drawFailureDetails();
       if (state.screen === "victory") drawOverlay("MINE ESCAPED", "All five pressure sectors stabilized.", "PRESS ENTER FOR THE LEVEL TERMINAL");
       if (state.screen === "level-complete" || state.screen === "victory") drawResultDetails();
     }
@@ -898,6 +899,22 @@
     const label = record ? "NEW SECTOR RECORD" : `BEST ${formatTime(bestTime)}`;
     drawText(`TIME ${formatTime(elapsedTime)}  ·  +${points} POINTS  ·  ${label}`,
       WIDTH / 2, HEIGHT / 2 + 76, 13, "#b8cbdc", "center");
+  }
+
+  function drawFailureDetails() {
+    const readings = state.tanks.map((tank, index) =>
+      `${String.fromCharCode(65 + index)} ${tank.pressure}/${tank.target} BAR`).join("  ·  ");
+    const bestTime = state.bestTimes[state.levelIndex];
+    drawText(readings, WIDTH / 2, HEIGHT / 2 + 77, 12, "#d0dfec", "center");
+    drawText(`TIME ${formatTime(Math.max(0, level.timeLimit - state.elapsed))} LEFT  ·  SCORE ${state.score}`,
+      WIDTH / 2, HEIGHT / 2 + 101, 11, "#91a9bf", "center");
+    if (level.links.length) {
+      drawText(`LINK STRAIN ${Math.ceil(state.strain)} / ${PRESSURE_BLOWOUT_LIMIT}`,
+        WIDTH / 2, HEIGHT / 2 + 124, 11, "#ff9c8b", "center");
+    }
+    if (bestTime !== null) {
+      drawText(`SECTOR BEST ${formatTime(bestTime)}`, WIDTH / 2, HEIGHT / 2 + 147, 11, "#f1c36d", "center");
+    }
   }
 
   function drawHelp() {
