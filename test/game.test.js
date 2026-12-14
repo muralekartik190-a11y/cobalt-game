@@ -200,7 +200,8 @@ test("campaign unlocks sequentially and persists progress", () => {
 
   const returningPlayer = createGame(storage);
   returningPlayer.advance(20);
-  assert.ok([...returningPlayer.renderedText].some((text) => text.includes("2/5 SECTORS UNLOCKED")));
+  assert.ok(returningPlayer.renderedText.has("2  OPEN"));
+  assert.ok(returningPlayer.renderedText.has("5  LOCKED"));
   returningPlayer.press("5");
   returningPlayer.press("Enter");
   assert.match(returningPlayer.status.textContent, /Set tank A to 3 bar/);
@@ -316,4 +317,15 @@ test("touch controls move the miner and operate nearby valves", () => {
   game.touch("right", "pointerup");
   game.touch("interact", "click");
   assert.match(game.status.textContent, /Tank A set to 1 bar/);
+});
+
+test("title-sector cards navigate only through unlocked sectors", () => {
+  const storage = new Map([
+    ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 2, score: 0 })],
+  ]);
+  const game = createGame(storage);
+  game.press("ArrowLeft");
+  assert.match(game.status.textContent, /Selected sector 1/);
+  game.press("Enter");
+  assert.match(game.status.textContent, /Set tank A to 2 bar/);
 });

@@ -185,9 +185,11 @@
 
     if (state.screen === "title") {
       if (/^[1-5]$/.test(key) && Number(key) <= state.unlockedLevel) {
-        state.levelIndex = Number(key) - 1;
-        level = LEVELS[state.levelIndex];
-        announce(`Selected level ${key}: ${level.name}. Press Enter to deploy.`);
+        selectLevel(Number(key) - 1);
+      } else if (["arrowleft", "a", "arrowright", "d"].includes(key)) {
+        const direction = key === "arrowleft" || key === "a" ? -1 : 1;
+        const nextIndex = (state.levelIndex + direction + state.unlockedLevel) % state.unlockedLevel;
+        selectLevel(nextIndex);
       } else if (key === "enter" || key === " ") {
         startLevel(state.levelIndex);
       }
@@ -224,6 +226,12 @@
     } else if (state.screen === "game-over" && key === "enter") {
       startLevel(state.levelIndex);
     }
+  }
+
+  function selectLevel(index) {
+    state.levelIndex = index;
+    level = LEVELS[index];
+    announce(`Selected sector ${index + 1}: ${level.name}. Press Enter to deploy.`);
   }
 
   function handleKeyUp(event) {
@@ -438,11 +446,28 @@
   }
 
   function drawTitle() {
-    drawOverlay("COBALT PRESSURE", "MINE ESCAPE", `PRESS ENTER TO DEPLOY · ${state.unlockedLevel}/5 SECTORS UNLOCKED`);
+    drawOverlay("COBALT PRESSURE", "MINE ESCAPE", `PRESS ENTER TO DEPLOY SECTOR ${state.levelIndex + 1}`);
     drawText("ARROWS / A D MOVE  ·  SPACE JUMP  ·  E USE VALVE  ·  SHIFT+E LOWER", WIDTH / 2, HEIGHT / 2 + 87, 13, "#b4c6d6", "center");
     drawText("Balance the U-tube manometers, mind the barriers, escape the mine.", WIDTH / 2, HEIGHT / 2 + 112, 13, "#91a9bf", "center");
     drawText(`BEST SHIFT SCORE  ${state.score}`, WIDTH / 2, HEIGHT / 2 + 143, 12, "#f1c36d", "center");
-    drawText("PRESS 1–5 TO SELECT AN UNLOCKED SECTOR", WIDTH / 2, HEIGHT / 2 + 170, 11, "#708ba3", "center");
+    drawText("SELECT AN UNLOCKED SECTOR", WIDTH / 2, HEIGHT / 2 + 169, 11, "#91a9bf", "center");
+    const cardWidth = 142;
+    const gap = 12;
+    const startX = (WIDTH - (cardWidth * LEVELS.length + gap * (LEVELS.length - 1))) / 2;
+    const cardY = HEIGHT / 2 + 180;
+    for (let index = 0; index < LEVELS.length; index += 1) {
+      const unlocked = index < state.unlockedLevel;
+      const selected = index === state.levelIndex;
+      const x = startX + index * (cardWidth + gap);
+      context.fillStyle = selected ? "#12374a" : unlocked ? "#0e2032" : "#0a121d";
+      context.fillRect(x, cardY, cardWidth, 56);
+      context.strokeStyle = selected ? "#50e4c2" : unlocked ? "#35546f" : "#1d2b38";
+      context.strokeRect(x, cardY, cardWidth, 56);
+      drawText(`${index + 1}  ${unlocked ? "OPEN" : "LOCKED"}`, x + cardWidth / 2, cardY + 19, 10,
+        unlocked ? "#a4f6e5" : "#738294", "center");
+      drawText(LEVELS[index].name.toUpperCase(), x + cardWidth / 2, cardY + 40, 9,
+        unlocked ? "#d7e8f4" : "#607080", "center");
+    }
   }
 
   function drawWorld() {
