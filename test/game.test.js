@@ -276,6 +276,7 @@ test("linked pressure blowout is announced after sustained imbalance", () => {
   assert.match(game.status.textContent, /PRESSURE BLOWOUT/);
   assert.ok([...game.lastFrameText].some((text) => text.includes("A 2/2 BAR")));
   assert.ok([...game.lastFrameText].some((text) => text.startsWith("LINK STRAIN")));
+  assert.ok(game.lastFrameText.has("CRITICAL LINK PRESSURE"));
 });
 
 test("miner gait animates and facing changes with movement direction", () => {

@@ -882,6 +882,19 @@
     }
     drawText(state.soundEnabled ? "SOUND ON · M" : "SOUND OFF · M",
       WIDTH - 24, 68, 9, state.soundEnabled ? "#91a9bf" : "#f1c36d", "right");
+    if (level.links.length && state.strain >= LINK_STRAIN_WARNING) drawPressureWarning();
+  }
+
+  function drawPressureWarning() {
+    const pulse = reducedMotion ? 0.18 : 0.12 + (Math.sin(state.elapsed * 8) + 1) * 0.07;
+    context.globalAlpha = pulse;
+    context.fillStyle = "#ff5364";
+    context.fillRect(0, 76, WIDTH, 5);
+    context.fillRect(0, HEIGHT - 5, WIDTH, 5);
+    context.fillRect(0, 81, 5, HEIGHT - 86);
+    context.fillRect(WIDTH - 5, 81, 5, HEIGHT - 86);
+    context.globalAlpha = 1;
+    drawText("CRITICAL LINK PRESSURE", WIDTH / 2, 101, 12, "#ff8c86", "center");
     drawText(state.message, WIDTH / 2, HEIGHT - 23, 12, "#b8cbdc", "center");
   }
 
