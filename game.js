@@ -329,6 +329,14 @@
     return { state: BARRIER_STATES[0], timeRemaining: BARRIER_STATES[0].duration };
   }
 
+  function getTremorTiming() {
+    const cycleTime = state.elapsed % TREMOR_PERIOD;
+    if (cycleTime < TREMOR_DURATION) {
+      return { active: true, seconds: TREMOR_DURATION - cycleTime };
+    }
+    return { active: false, seconds: TREMOR_PERIOD - cycleTime };
+  }
+
   function update(delta) {
     if (state.screen !== "playing") return;
     state.elapsed += delta;
@@ -752,8 +760,12 @@
         660, 51, 11, state.strain >= LINK_STRAIN_WARNING ? "#ff6d68" : "#91a9bf");
     }
     if (level.tremors) {
-      const active = state.elapsed % TREMOR_PERIOD < TREMOR_DURATION;
-      drawText(active ? "MAGNETIC TREMOR" : "ORE FIELD ACTIVE", 658, 68, 9, active ? "#ff966d" : "#91a9bf");
+      const tremor = getTremorTiming();
+      const label = tremor.active
+        ? `TREMOR ACTIVE ${tremor.seconds.toFixed(1)}S`
+        : `TREMOR IN ${tremor.seconds.toFixed(1)}S`;
+      const color = tremor.active ? "#ff966d" : tremor.seconds < 2 ? "#f1c36d" : "#91a9bf";
+      drawText(label, 658, 68, 9, color);
     }
     drawText(state.message, WIDTH / 2, HEIGHT - 23, 12, "#b8cbdc", "center");
   }

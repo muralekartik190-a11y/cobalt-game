@@ -407,3 +407,16 @@ test("reduced-motion preference removes gait movement without disabling play", (
   assert.equal(firstFrame[6][0] - firstFrame[3][0], nextFrame[6][0] - nextFrame[3][0]);
   assert.ok(nextFrame[3][0] > firstFrame[3][0]);
 });
+
+test("magnetic sectors show a live tremor countdown", () => {
+  const storage = new Map([
+    ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 4, score: 0 })],
+  ]);
+  const game = createGame(storage);
+  game.press("Enter");
+  game.advance(20);
+  assert.ok([...game.lastFrameText].some((text) => text.startsWith("TREMOR ACTIVE")));
+
+  game.advance(2500);
+  assert.ok([...game.lastFrameText].some((text) => text.startsWith("TREMOR IN")));
+});
