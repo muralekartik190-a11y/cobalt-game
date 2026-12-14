@@ -102,9 +102,13 @@
       return {
         unlockedLevel: Number.isInteger(unlockedLevel) ? Math.min(5, Math.max(1, unlockedLevel)) : 1,
         score: Number.isFinite(saved.score) ? Math.max(0, saved.score) : 0,
+        bestTimes: Array.from({ length: 5 }, (_, index) => {
+          const value = Array.isArray(saved.bestTimes) ? saved.bestTimes[index] : null;
+          return Number.isFinite(value) && value > 0 ? value : null;
+        }),
       };
     } catch (error) {
-      return { unlockedLevel: 1, score: 0 };
+      return { unlockedLevel: 1, score: 0, bestTimes: Array(5).fill(null) };
     }
   }
 
@@ -115,6 +119,8 @@
     unlockedLevel: progress.unlockedLevel,
     elapsed: 0,
     score: progress.score,
+    bestTimes: progress.bestTimes,
+    lastResult: null,
     message: "",
     strain: 0,
     player: createPlayer(),
@@ -148,6 +154,7 @@
       window.localStorage.setItem(PROGRESS_KEY, JSON.stringify({
         unlockedLevel: state.unlockedLevel,
         score: state.score,
+        bestTimes: state.bestTimes,
       }));
       return true;
     } catch (error) {
@@ -161,6 +168,7 @@
     level = LEVELS[index];
     state.elapsed = 0;
     state.strain = 0;
+    state.lastResult = null;
     state.player = createPlayer();
     state.lastValveAction = null;
     state.tanks = level.targets.map((target, tankIndex) => ({
@@ -398,8 +406,19 @@
   }
 
   function completeLevel() {
-    const remaining = Math.max(0, Math.ceil(level.timeLimit - state.elapsed));
-    state.score += remaining * 10 + state.tanks.reduce((sum, tank) => sum + (tank.pressure === tank.target ? 25 : 0), 0);
+    const elapsedTime = Math.ceil(state.elapsed);
+    const remaining = Math.max(0, level.timeLimit - elapsedTime);
+    const points = remaining * 10 + state.tanks.reduce((sum, tank) => sum + (tank.pressure === tank.target ? 25 : 0), 0);
+    const previousBest = state.bestTimes[state.levelIndex];
+    const record = previousBest === null || elapsedTime < previousBest;
+    if (record) state.bestTimes[state.levelIndex] = elapsedTime;
+    state.lastResult = {
+      elapsedTime,
+      points,
+      bestTime: state.bestTimes[state.levelIndex],
+      record,
+    };
+    state.score += points;
     state.unlockedLevel = Math.min(5, Math.max(state.unlockedLevel, state.levelIndex + 2));
     saveProgress();
     if (state.levelIndex === LEVELS.length - 1) {
@@ -425,6 +444,7 @@
       if (state.screen === "level-complete") drawOverlay("SECTOR CLEAR", `${level.name} complete`, "PRESS ENTER FOR THE NEXT SECTOR");
       if (state.screen === "game-over") drawOverlay("SHIFT FAILED", state.message, "PRESS R TO RETRY THIS SECTOR");
       if (state.screen === "victory") drawOverlay("MINE ESCAPED", "All five pressure sectors stabilized.", "PRESS ENTER FOR THE LEVEL TERMINAL");
+      if (state.screen === "level-complete" || state.screen === "victory") drawResultDetails();
     }
     context.restore();
   }
@@ -693,6 +713,14 @@
     drawText(title, WIDTH / 2, HEIGHT / 2 - 60, 34, "#e7f6ff", "center", 800);
     drawText(subtitle, WIDTH / 2, HEIGHT / 2 - 19, 17, "#55d2e8", "center", 600);
     drawText(prompt, WIDTH / 2, HEIGHT / 2 + 38, 13, "#f1c36d", "center", 700);
+  }
+
+  function drawResultDetails() {
+    if (!state.lastResult) return;
+    const { elapsedTime, points, bestTime, record } = state.lastResult;
+    const label = record ? "NEW SECTOR RECORD" : `BEST ${formatTime(bestTime)}`;
+    drawText(`TIME ${formatTime(elapsedTime)}  ·  +${points} POINTS  ·  ${label}`,
+      WIDTH / 2, HEIGHT / 2 + 76, 13, "#b8cbdc", "center");
   }
 
   function drawText(text, x, y, size, color, align = "left", weight = 600) {

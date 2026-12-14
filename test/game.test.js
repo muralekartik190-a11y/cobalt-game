@@ -329,3 +329,27 @@ test("title-sector cards navigate only through unlocked sectors", () => {
   game.press("Enter");
   assert.match(game.status.textContent, /Set tank A to 2 bar/);
 });
+
+test("sector results report personal best time and persist score", () => {
+  const storage = new Map();
+  const game = createGame(storage);
+  game.press("Enter");
+  game.advance(5000);
+  game.move("ArrowRight", 1000);
+  game.press("e");
+  game.press("e");
+  game.move("ArrowRight", 2400);
+  const firstResult = JSON.parse(storage.get("cobalt-pressure-mine-escape"));
+  const firstBest = firstResult.bestTimes[0];
+  assert.ok(firstBest > 4);
+  assert.ok(firstResult.score > 0);
+
+  game.press("r");
+  game.move("ArrowRight", 1000);
+  game.press("e");
+  game.press("e");
+  game.move("ArrowRight", 2400);
+  const improvedResult = JSON.parse(storage.get("cobalt-pressure-mine-escape"));
+  assert.ok(improvedResult.bestTimes[0] < firstBest);
+  assert.ok([...game.renderedText].some((text) => text.includes("NEW SECTOR RECORD")));
+});
