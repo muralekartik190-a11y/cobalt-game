@@ -332,12 +332,12 @@ test("barriers show their color state and countdown through each phase", () => {
   const game = createGame(storage);
   game.press("Enter");
   game.advance(20);
-  assert.ok([...game.lastFrameText].some((text) => text.startsWith("RED ")));
+  assert.ok([...game.lastFrameText].some((text) => /^RED \|\|\|/.test(text)));
 
   game.advance(2000);
-  assert.ok([...game.lastFrameText].some((text) => text.startsWith("AMBER ")));
+  assert.ok([...game.lastFrameText].some((text) => /^AMBER \/\/\//.test(text)));
   game.advance(1600);
-  assert.ok([...game.lastFrameText].some((text) => text.startsWith("CYAN ")));
+  assert.ok([...game.lastFrameText].some((text) => /^CYAN ooo/.test(text)));
 });
 
 test("switching tabs pauses the active shift until the player resumes", () => {

@@ -33,7 +33,8 @@ build strain and can blow out.
 
 1. **Pressure Training** — learn the valve and equalization controls.
 2. **Barrier Timing** — cross a barrier during its cyan window; red and amber
-   barriers block the route.
+   barriers block the route. Each state also has a distinct stripe/dot pattern
+   and text label.
 3. **Linked Tank Network** — equalize a linked pair before pressure strain
    becomes critical.
 4. **Magnetic Mine** — manage linked pressure while jumping over loose ore

@@ -719,13 +719,36 @@
     context.fillStyle = barrierState.color;
     context.fillRect(barrier.x, top, 24, 150);
     context.globalAlpha = 1;
+    if (barrierState.name === "RED") {
+      context.fillStyle = "rgba(255, 255, 255, 0.3)";
+      for (let stripeY = top + 12; stripeY < FLOOR_Y; stripeY += 28) {
+        context.fillRect(barrier.x, stripeY, 24, 5);
+      }
+    } else if (barrierState.name === "AMBER") {
+      context.strokeStyle = "rgba(20, 32, 45, 0.55)";
+      context.lineWidth = 3;
+      for (let stripeY = top + 8; stripeY < FLOOR_Y; stripeY += 24) {
+        context.beginPath();
+        context.moveTo(barrier.x + 2, stripeY);
+        context.lineTo(barrier.x + 22, stripeY + 18);
+        context.stroke();
+      }
+    } else {
+      context.fillStyle = "rgba(9, 23, 37, 0.55)";
+      for (let dotY = top + 12; dotY < FLOOR_Y; dotY += 26) {
+        context.beginPath();
+        context.arc(barrier.x + 12, dotY, 3, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
     const highlightY = reducedMotion ? top + 71 : top + (state.elapsed * 65) % 142;
     context.fillStyle = "rgba(255, 255, 255, 0.24)";
     context.fillRect(barrier.x + 4, highlightY, 16, 3);
     context.fillStyle = "#091725";
     context.fillRect(barrier.x - 7, top - 8, 38, 8);
     context.fillRect(barrier.x - 7, FLOOR_Y, 38, 8);
-    drawText(`${barrierState.name} ${timeRemaining.toFixed(1)}S`,
+    const pattern = barrierState.name === "RED" ? "|||" : barrierState.name === "AMBER" ? "///" : "ooo";
+    drawText(`${barrierState.name} ${pattern} ${timeRemaining.toFixed(1)}S`,
       barrier.x + 12, top - 18, 10, barrierState.color, "center");
   }
 
