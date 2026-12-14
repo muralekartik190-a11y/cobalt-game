@@ -13,6 +13,7 @@ function createGame(storage = new Map(), options = {}) {
   const scheduledFrames = [];
   const renderedText = new Set();
   const lastFrameText = new Set();
+  const lastFramePalette = [];
   const rectangles = [];
   const rectangleColors = [];
   const strokeColors = [];
@@ -25,7 +26,12 @@ function createGame(storage = new Map(), options = {}) {
   const context = {
     createLinearGradient() {
       lastFrameText.clear();
-      return { addColorStop() {} };
+      lastFramePalette.length = 0;
+      return {
+        addColorStop(offset, color) {
+          lastFramePalette.push(color);
+        },
+      };
     },
     fillRect(...coordinates) {
       rectangles.push(coordinates);
@@ -195,6 +201,7 @@ function createGame(storage = new Map(), options = {}) {
     keyDown,
     keyUp,
     lastFrameText,
+    lastFramePalette,
     move,
     press,
     rectangleColors,
@@ -453,6 +460,18 @@ test("magnetic sectors show a live tremor countdown", () => {
 
   game.advance(2500);
   assert.ok([...game.lastFrameText].some((text) => text.startsWith("TREMOR IN")));
+});
+
+test("each sector uses a distinct cave environment palette", () => {
+  const storage = new Map([
+    ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 2, score: 0 })],
+  ]);
+  const game = createGame(storage);
+  game.advance(20);
+  const barrierSectorPalette = [...game.lastFramePalette];
+  game.press("ArrowLeft");
+  game.advance(20);
+  assert.notDeepEqual(game.lastFramePalette, barrierSectorPalette);
 });
 
 test("sound effects can be muted and re-enabled", () => {

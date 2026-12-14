@@ -85,6 +85,13 @@
   const TREMOR_DURATION = 2;
   const LINK_STRAIN_WARNING = 12;
   const PRESSURE_BLOWOUT_LIMIT = 24;
+  const ENVIRONMENTS = [
+    { top: "#10243b", bottom: "#07111d", minerals: "#132b42", floor: "#172b3b", platform: "#26445b", ledge: "#527184" },
+    { top: "#30263d", bottom: "#161522", minerals: "#665043", floor: "#302b34", platform: "#59434a", ledge: "#e0a45f" },
+    { top: "#102b3c", bottom: "#07121c", minerals: "#146071", floor: "#1b3943", platform: "#28535e", ledge: "#68bbbd" },
+    { top: "#24253b", bottom: "#11121e", minerals: "#53455b", floor: "#262b3c", platform: "#4c5265", ledge: "#b581c8" },
+    { top: "#341a28", bottom: "#130d17", minerals: "#6b3336", floor: "#33252f", platform: "#573441", ledge: "#e18b72" },
+  ];
   let audioContext = null;
 
   if (!context) {
@@ -540,12 +547,13 @@
   }
 
   function drawMine() {
+    const environment = ENVIRONMENTS[state.levelIndex];
     const gradient = context.createLinearGradient(0, 0, 0, HEIGHT);
-    gradient.addColorStop(0, "#10243b");
-    gradient.addColorStop(1, "#07111d");
+    gradient.addColorStop(0, environment.top);
+    gradient.addColorStop(1, environment.bottom);
     context.fillStyle = gradient;
     context.fillRect(0, 0, WIDTH, HEIGHT);
-    context.fillStyle = "#132b42";
+    context.fillStyle = environment.minerals;
     for (let i = 0; i < 15; i += 1) {
       const x = (i * 97 + 23) % WIDTH;
       const y = 110 + ((i * 67) % 310);
@@ -590,15 +598,16 @@
   }
 
   function drawWorld() {
-    context.fillStyle = "#172b3b";
+    const environment = ENVIRONMENTS[state.levelIndex];
+    context.fillStyle = environment.floor;
     context.fillRect(0, FLOOR_Y, WIDTH, HEIGHT - FLOOR_Y);
-    context.fillStyle = "#527184";
+    context.fillStyle = environment.ledge;
     context.fillRect(0, FLOOR_Y, WIDTH, 5);
 
     for (const platform of level.platforms) {
-      context.fillStyle = "#26445b";
+      context.fillStyle = environment.platform;
       context.fillRect(platform.x, platform.y, platform.width, 12);
-      context.fillStyle = "#527184";
+      context.fillStyle = environment.ledge;
       context.fillRect(platform.x, platform.y, platform.width, 3);
     }
 
