@@ -13,12 +13,14 @@ function createGame(storage = new Map()) {
   const scheduledFrames = [];
   const renderedText = new Set();
   const rectangles = [];
+  const rectangleColors = [];
   const status = { textContent: "Ready for your shift." };
   let timestamp = 0;
   const context = {
     createLinearGradient: () => ({ addColorStop() {} }),
     fillRect(...coordinates) {
       rectangles.push(coordinates);
+      rectangleColors.push(this.fillStyle);
     },
     strokeRect() {},
     clearRect() {},
@@ -105,7 +107,19 @@ function createGame(storage = new Map()) {
     keyUp(key);
   }
 
-  return { advance, canvas, keyDown, keyUp, move, press, rectangles, renderedText, status, storage };
+  return {
+    advance,
+    canvas,
+    keyDown,
+    keyUp,
+    move,
+    press,
+    rectangleColors,
+    rectangles,
+    renderedText,
+    status,
+    storage,
+  };
 }
 
 test("campaign unlocks sequentially and persists progress", () => {
@@ -201,4 +215,25 @@ test("nearby valves and pressure changes have visible guidance", () => {
   game.press("e", true);
   game.advance(20);
   assert.ok(game.renderedText.has("-1 BAR"));
+});
+
+test("tank fluid display eases toward the selected pressure", () => {
+  const game = createGame();
+  game.press("Enter");
+  game.move("ArrowRight", 1000);
+  game.press("e");
+  game.press("e");
+
+  function fluidHeight() {
+    let height = 0;
+    for (let index = 0; index < game.rectangles.length; index += 1) {
+      if (game.rectangleColors[index] === "#36b9d1") height = game.rectangles[index][3];
+    }
+    return height;
+  }
+
+  game.advance(20);
+  const initialFlowHeight = fluidHeight();
+  game.advance(200);
+  assert.ok(fluidHeight() > initialFlowHeight);
 });

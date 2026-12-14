@@ -119,6 +119,7 @@
     strain: 0,
     player: createPlayer(),
     tanks: [],
+    visualPressures: [],
     lastValveAction: null,
     lastHazardHit: -Infinity,
   };
@@ -168,6 +169,7 @@
       pressure: 0,
       target,
     }));
+    state.visualPressures = state.tanks.map(() => 0);
     state.screen = "playing";
     state.message = level.instruction;
     state.lastHazardHit = -Infinity;
@@ -283,6 +285,10 @@
 
     const difference = getMaximumLinkedDifference();
     state.strain = difference > 1 ? state.strain + delta : Math.max(0, state.strain - delta * 1.5);
+    state.tanks.forEach((tank, index) => {
+      const current = state.visualPressures[index];
+      state.visualPressures[index] = current + (tank.pressure - current) * Math.min(1, delta * 6);
+    });
     if (state.strain >= LINK_STRAIN_WARNING && difference > 1 && !state.message.startsWith("PRESSURE WARNING")) {
       state.message = "PRESSURE WARNING: linked tanks are approaching blowout pressure.";
       announce(state.message);
@@ -463,7 +469,7 @@
     context.strokeRect(tank.x - 31, tank.y - 100, 62, 100);
     context.fillStyle = "#0a1927";
     context.fillRect(tank.x - 8, tank.y - 85, 16, 58);
-    const fillHeight = (tank.pressure / 5) * 54;
+    const fillHeight = (state.visualPressures[index] / 5) * 54;
     context.fillStyle = tank.pressure > 4 ? "#ff5364" : "#36b9d1";
     context.fillRect(tank.x - 6, tank.y - 27 - fillHeight, 12, fillHeight);
     drawText(`TANK ${String.fromCharCode(65 + index)}`, tank.x, tank.y - 107, 10, "#d8efff", "center");
@@ -474,11 +480,11 @@
     if (level.links.length) {
       for (let index = 0; index < level.links.length; index += 1) {
         const [left, right] = level.links[index];
-        drawManometer(state.tanks[left].pressure, state.tanks[right].pressure, 475 + index * 130, 300,
+        drawManometer(state.visualPressures[left], state.visualPressures[right], 475 + index * 130, 300,
           `LINK ${String.fromCharCode(65 + left)}–${String.fromCharCode(65 + right)}`);
       }
     } else {
-      drawManometer(state.tanks[0].pressure, state.tanks[0].target, 510, 300, "COBALT-ALLOY U-TUBE");
+      drawManometer(state.visualPressures[0], state.tanks[0].target, 510, 300, "COBALT-ALLOY U-TUBE");
     }
   }
 
