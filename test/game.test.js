@@ -476,6 +476,17 @@ test("field guide suspends gameplay and returns to the previous screen", () => {
   assert.match(game.status.textContent, /Paused/);
 });
 
+test("jump input just before landing is buffered into the next jump", () => {
+  const game = createGame();
+  game.press("Enter");
+  game.press(" ");
+  game.advance(700);
+  game.press(" ");
+  game.advance(120);
+  const playerTorso = game.rectangles.slice(-11, -1)[3];
+  assert.ok(playerTorso[1] < 514, "buffered jump should already be rising after landing");
+});
+
 test("reduced-motion preference removes gait movement without disabling play", () => {
   const game = createGame(new Map(), { reducedMotion: true });
   game.press("Enter");

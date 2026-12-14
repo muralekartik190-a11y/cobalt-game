@@ -85,6 +85,8 @@
   const TREMOR_DURATION = 2;
   const LINK_STRAIN_WARNING = 12;
   const PRESSURE_BLOWOUT_LIMIT = 24;
+  const JUMP_BUFFER_TIME = 0.14;
+  const COYOTE_TIME = 0.12;
   const ENVIRONMENTS = [
     { top: "#10243b", bottom: "#07111d", minerals: "#132b42", floor: "#172b3b", platform: "#26445b", ledge: "#527184" },
     { top: "#30263d", bottom: "#161522", minerals: "#665043", floor: "#302b34", platform: "#59434a", ledge: "#e0a45f" },
@@ -164,6 +166,8 @@
       grounded: true,
       facing: 1,
       walkCycle: 0,
+      coyoteTime: COYOTE_TIME,
+      jumpBuffer: 0,
     };
   }
 
@@ -263,9 +267,13 @@
         startLevel(state.levelIndex);
       } else if (key === "e") {
         adjustPressure(event.shiftKey ? -1 : 1);
-      } else if ((key === " " || key === "arrowup" || key === "w") && state.player.grounded) {
-        state.player.vy = -640;
-        state.player.grounded = false;
+      } else if (
+        (key === " " || key === "arrowup" || key === "w") &&
+        (state.player.grounded || state.player.coyoteTime > 0)
+      ) {
+        startJump();
+      } else if (key === " " || key === "arrowup" || key === "w") {
+        state.player.jumpBuffer = JUMP_BUFFER_TIME;
       }
       return;
     }
@@ -351,6 +359,13 @@
 
   function handleKeyUp(event) {
     keys.delete(event.key.toLowerCase());
+  }
+
+  function startJump() {
+    state.player.vy = -640;
+    state.player.grounded = false;
+    state.player.coyoteTime = 0;
+    state.player.jumpBuffer = 0;
   }
 
   function adjustPressure(direction) {
@@ -444,6 +459,9 @@
     }
 
     const player = state.player;
+    if (player.grounded) player.coyoteTime = COYOTE_TIME;
+    else player.coyoteTime = Math.max(0, player.coyoteTime - delta);
+    player.jumpBuffer = Math.max(0, player.jumpBuffer - delta);
     const movingLeft = keys.has("arrowleft") || keys.has("a");
     const movingRight = keys.has("arrowright") || keys.has("d");
     const tremorActive = Boolean(level.tremors) && state.elapsed % TREMOR_PERIOD < TREMOR_DURATION;
@@ -476,6 +494,10 @@
         player.vy = 0;
         player.grounded = true;
       }
+    }
+    if (player.grounded) {
+      player.coyoteTime = COYOTE_TIME;
+      if (player.jumpBuffer > 0) startJump();
     }
 
     resolveOreCollision();
