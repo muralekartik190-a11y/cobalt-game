@@ -12,11 +12,14 @@ function createGame(storage = new Map()) {
   const listeners = new Map();
   const scheduledFrames = [];
   const renderedText = new Set();
+  const rectangles = [];
   const status = { textContent: "Ready for your shift." };
   let timestamp = 0;
   const context = {
     createLinearGradient: () => ({ addColorStop() {} }),
-    fillRect() {},
+    fillRect(...coordinates) {
+      rectangles.push(coordinates);
+    },
     strokeRect() {},
     clearRect() {},
     beginPath() {},
@@ -102,7 +105,7 @@ function createGame(storage = new Map()) {
     keyUp(key);
   }
 
-  return { advance, canvas, keyDown, keyUp, move, press, renderedText, status, storage };
+  return { advance, canvas, keyDown, keyUp, move, press, rectangles, renderedText, status, storage };
 }
 
 test("campaign unlocks sequentially and persists progress", () => {
@@ -160,4 +163,27 @@ test("linked pressure blowout is announced after sustained imbalance", () => {
   game.press("e");
   game.advance(25000);
   assert.match(game.status.textContent, /PRESSURE BLOWOUT/);
+});
+
+test("miner gait animates and facing changes with movement direction", () => {
+  const game = createGame();
+  game.press("Enter");
+  game.keyDown("ArrowRight");
+  game.advance(300);
+  const walkingFrame = game.rectangles.slice(-11, -1);
+  game.advance(150);
+  const nextWalkingFrame = game.rectangles.slice(-11, -1);
+  assert.notEqual(
+    walkingFrame[6][0] - walkingFrame[3][0],
+    nextWalkingFrame[6][0] - nextWalkingFrame[3][0],
+  );
+
+  game.keyUp("ArrowRight");
+  game.keyDown("ArrowLeft");
+  game.advance(20);
+  const leftFacingFrame = game.rectangles.slice(-11, -1);
+  assert.notEqual(
+    nextWalkingFrame[2][0] - nextWalkingFrame[3][0],
+    leftFacingFrame[2][0] - leftFacingFrame[3][0],
+  );
 });

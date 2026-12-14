@@ -124,7 +124,17 @@
   let level = LEVELS[state.levelIndex];
 
   function createPlayer() {
-    return { x: 70, y: FLOOR_Y - 42, width: 28, height: 42, vx: 0, vy: 0, grounded: true };
+    return {
+      x: 70,
+      y: FLOOR_Y - 42,
+      width: 28,
+      height: 42,
+      vx: 0,
+      vy: 0,
+      grounded: true,
+      facing: 1,
+      walkCycle: 0,
+    };
   }
 
   function announce(message) {
@@ -287,6 +297,10 @@
     const tremorActive = Boolean(level.tremors) && state.elapsed % TREMOR_PERIOD < TREMOR_DURATION;
     const speed = tremorActive ? 178 : 245;
     player.vx = (Number(movingRight) - Number(movingLeft)) * speed;
+    if (player.vx !== 0) {
+      player.facing = Math.sign(player.vx);
+      player.walkCycle += delta * 10;
+    }
     const previousX = player.x;
     player.x += player.vx * delta;
     player.x = Math.max(16, Math.min(WIDTH - player.width - 16, player.x));
@@ -559,12 +573,27 @@
 
   function drawPlayer() {
     const player = state.player;
+    const stride = player.grounded ? Math.sin(player.walkCycle) * 4 : -2;
+    const armSwing = player.grounded ? Math.cos(player.walkCycle) * 2 : -3;
+    const footY = player.y + player.height - 7;
+
     context.fillStyle = "#f2b860";
-    context.fillRect(player.x + 5, player.y, 19, 18);
+    context.fillRect(player.x + 5, player.y + 2, 19, 14);
+    context.fillStyle = "#ffd88e";
+    context.fillRect(player.x + 3, player.y, 21, 6);
+    context.fillStyle = "#55d2e8";
+    const visorX = player.facing > 0 ? player.x + 19 : player.x + 6;
+    context.fillRect(visorX, player.y + 8, 4, 4);
+
     context.fillStyle = "#233e54";
-    context.fillRect(player.x, player.y + 17, player.width, player.height - 17);
-    context.fillStyle = "#d9efff";
-    context.fillRect(player.x + 18, player.y + 6, 3, 3);
+    context.fillRect(player.x + 5, player.y + 16, 18, 17);
+    context.fillRect(player.x + 1, player.y + 19 + armSwing, 5, 13);
+    context.fillRect(player.x + 22, player.y + 19 - armSwing, 5, 13);
+    context.fillRect(player.x + 5 + stride, footY - Math.max(0, stride), 7, 9);
+    context.fillRect(player.x + 16 - stride, footY - Math.max(0, -stride), 7, 9);
+    context.fillStyle = "#111d29";
+    context.fillRect(player.x + 4 + stride, footY + 6 - Math.max(0, stride), 9, 3);
+    context.fillRect(player.x + 15 - stride, footY + 6 - Math.max(0, -stride), 9, 3);
   }
 
   function drawHud() {
