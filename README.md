@@ -22,6 +22,7 @@ are required. The game also works from a local static web server.
 | Left / Right arrows or A / D | Select an unlocked sector on the title screen |
 | 1–5 | Select an unlocked sector directly |
 | X twice | Reset saved progress from the title screen (any other key cancels) |
+| M | Toggle game sound effects |
 
 Move close to a labeled valve before changing its tank. Match each tank's
 pressure target, then reach the airlock before the timer expires. The U-tube

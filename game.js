@@ -85,6 +85,7 @@
   const TREMOR_DURATION = 2;
   const LINK_STRAIN_WARNING = 12;
   const PRESSURE_BLOWOUT_LIMIT = 24;
+  let audioContext = null;
 
   if (!context) {
     throw new Error("This browser does not support the 2D canvas context.");
@@ -124,6 +125,7 @@
     bestTimes: progress.bestTimes,
     lastResult: null,
     resetConfirmation: false,
+    soundEnabled: Boolean(window.AudioContext || window.webkitAudioContext),
     message: "",
     strain: 0,
     player: createPlayer(),
@@ -196,6 +198,11 @@
     if (keys.has(key)) return;
     keys.add(key);
 
+    if (key === "m") {
+      toggleSound();
+      return;
+    }
+
     if (state.screen === "title") {
       if (key === "x") {
         if (state.resetConfirmation) resetProgress();
@@ -256,6 +263,45 @@
     announce(`Selected sector ${index + 1}: ${level.name}. Press Enter to deploy.`);
   }
 
+  function toggleSound() {
+    if (!window.AudioContext && !window.webkitAudioContext) {
+      state.soundEnabled = false;
+      announce("Game audio is not supported in this browser.");
+      return;
+    }
+    state.soundEnabled = !state.soundEnabled;
+    announce(`Game sound ${state.soundEnabled ? "enabled" : "muted"}.`);
+    if (state.soundEnabled) playTone(740, 0.08);
+  }
+
+  function playTone(frequency, duration = 0.08) {
+    if (!state.soundEnabled) return;
+    try {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!audioContext) audioContext = new AudioContextConstructor();
+      if (audioContext.state === "suspended") {
+        audioContext.resume().catch((error) => {
+          state.soundEnabled = false;
+          announce(`Game audio was blocked: ${error.message}`);
+        });
+      }
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const endTime = audioContext.currentTime + duration;
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.035, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, endTime);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start();
+      oscillator.stop(endTime);
+    } catch (error) {
+      state.soundEnabled = false;
+      announce(`Game audio unavailable: ${error.message}`);
+    }
+  }
+
   function resetProgress() {
     try {
       window.localStorage.removeItem(PROGRESS_KEY);
@@ -288,6 +334,7 @@
     const tank = state.tanks[valveIndex];
     tank.pressure = Math.max(0, Math.min(5, tank.pressure + direction));
     state.lastValveAction = { index: valveIndex, direction, time: state.elapsed };
+    playTone(direction > 0 ? 520 : 360);
     const linkedStrain = getMaximumLinkedDifference();
     const reading = `Tank ${String.fromCharCode(65 + valveIndex)} set to ${tank.pressure} bar.`;
     if (linkedStrain > 1) {
@@ -362,6 +409,7 @@
       state.screen = "game-over";
       state.message = "PRESSURE BLOWOUT! Press R to stabilize and retry.";
       announce(state.message);
+      playTone(150, 0.35);
       return;
     }
 
@@ -460,6 +508,7 @@
       record,
     };
     state.score += points;
+    playTone(880, 0.16);
     state.unlockedLevel = Math.min(5, Math.max(state.unlockedLevel, state.levelIndex + 2));
     saveProgress();
     if (state.levelIndex === LEVELS.length - 1) {
@@ -767,6 +816,8 @@
       const color = tremor.active ? "#ff966d" : tremor.seconds < 2 ? "#f1c36d" : "#91a9bf";
       drawText(label, 658, 68, 9, color);
     }
+    drawText(state.soundEnabled ? "SOUND ON · M" : "SOUND OFF · M",
+      WIDTH - 24, 68, 9, state.soundEnabled ? "#91a9bf" : "#f1c36d", "right");
     drawText(state.message, WIDTH / 2, HEIGHT - 23, 12, "#b8cbdc", "center");
   }
 
@@ -816,6 +867,7 @@
       jump: " ",
       interact: "e",
       pause: "p",
+      sound: "m",
     };
 
     for (const button of document.querySelectorAll(".touch-control")) {

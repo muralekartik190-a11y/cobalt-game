@@ -20,6 +20,7 @@ function createGame(storage = new Map(), options = {}) {
   const touchListeners = new Map();
   const status = { textContent: "Ready for your shift." };
   let documentHidden = false;
+  const audioStats = { contexts: 0, started: 0, stopped: 0 };
   let timestamp = 0;
   const context = {
     createLinearGradient() {
@@ -58,7 +59,7 @@ function createGame(storage = new Map(), options = {}) {
     addEventListener() {},
     focus() {},
   };
-  const touchControls = ["left", "right", "jump", "interact", "pause"].map((control) => {
+  const touchControls = ["left", "right", "jump", "interact", "pause", "sound"].map((control) => {
     const listeners = new Map();
     touchListeners.set(control, listeners);
     return {
@@ -80,6 +81,37 @@ function createGame(storage = new Map(), options = {}) {
       storage.delete(key);
     },
   };
+  class MockAudioContext {
+    constructor() {
+      audioStats.contexts += 1;
+      this.currentTime = 0;
+      this.destination = {};
+      this.state = "running";
+    }
+
+    createOscillator() {
+      return {
+        frequency: { value: 0 },
+        connect() {},
+        start() {
+          audioStats.started += 1;
+        },
+        stop() {
+          audioStats.stopped += 1;
+        },
+      };
+    }
+
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect() {},
+      };
+    }
+  }
   const window = {
     devicePixelRatio: 2,
     localStorage,
@@ -93,6 +125,7 @@ function createGame(storage = new Map(), options = {}) {
       scheduledFrames.push(callback);
     },
   };
+  if (options.audio) window.AudioContext = MockAudioContext;
   const document = {
     get hidden() {
       return documentHidden;
@@ -157,6 +190,7 @@ function createGame(storage = new Map(), options = {}) {
 
   return {
     advance,
+    audioStats,
     canvas,
     keyDown,
     keyUp,
@@ -419,4 +453,20 @@ test("magnetic sectors show a live tremor countdown", () => {
 
   game.advance(2500);
   assert.ok([...game.lastFrameText].some((text) => text.startsWith("TREMOR IN")));
+});
+
+test("sound effects can be muted and re-enabled", () => {
+  const game = createGame(new Map(), { audio: true });
+  game.press("Enter");
+  game.move("ArrowRight", 1000);
+  game.press("e");
+  assert.equal(game.audioStats.started, 1);
+
+  game.press("m");
+  assert.match(game.status.textContent, /muted/);
+  game.press("e");
+  assert.equal(game.audioStats.started, 1);
+  game.touch("sound", "click");
+  assert.match(game.status.textContent, /enabled/);
+  assert.equal(game.audioStats.started, 2);
 });
