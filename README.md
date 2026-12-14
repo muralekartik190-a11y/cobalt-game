@@ -44,6 +44,9 @@ Sectors unlock in order after the previous sector is completed. The highest
 unlocked sector and campaign score are saved in browser `localStorage` under
 `cobalt-pressure-mine-escape`.
 
+The game honors the operating system's `prefers-reduced-motion` setting by
+removing screen shake and reducing animated movement effects.
+
 ## Tests
 
 Run the dependency-free game logic smoke tests with Node.js:

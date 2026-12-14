@@ -9,6 +9,8 @@
   const FLOOR_Y = 540;
   const PROGRESS_KEY = "cobalt-pressure-mine-escape";
   const keys = new Set();
+  const reducedMotion = typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const LEVELS = [
     {
       name: "Pressure Training",
@@ -341,7 +343,8 @@
     state.strain = difference > 1 ? state.strain + delta : Math.max(0, state.strain - delta * 1.5);
     state.tanks.forEach((tank, index) => {
       const current = state.visualPressures[index];
-      state.visualPressures[index] = current + (tank.pressure - current) * Math.min(1, delta * 6);
+      const easing = reducedMotion ? 1 : Math.min(1, delta * 6);
+      state.visualPressures[index] = current + (tank.pressure - current) * easing;
     });
     if (state.strain >= LINK_STRAIN_WARNING && difference > 1 && !state.message.startsWith("PRESSURE WARNING")) {
       state.message = "PRESSURE WARNING: linked tanks are approaching blowout pressure.";
@@ -462,8 +465,8 @@
 
   function draw() {
     const tremorActive = state.screen === "playing" && level.tremors && state.elapsed % TREMOR_PERIOD < TREMOR_DURATION;
-    const shakeX = tremorActive ? Math.sin(state.elapsed * 41) * 4 : 0;
-    const shakeY = tremorActive ? Math.cos(state.elapsed * 37) * 3 : 0;
+    const shakeX = tremorActive && !reducedMotion ? Math.sin(state.elapsed * 41) * 4 : 0;
+    const shakeY = tremorActive && !reducedMotion ? Math.cos(state.elapsed * 37) * 3 : 0;
     context.save();
     context.translate(shakeX, shakeY);
     drawMine();
@@ -622,7 +625,8 @@
     if (nearby) {
       context.fillStyle = "rgba(80, 228, 194, 0.33)";
       context.beginPath();
-      context.arc(x, y - 48, 23 + Math.sin(state.elapsed * 8) * 2, 0, Math.PI * 2);
+      const ringSize = reducedMotion ? 23 : 23 + Math.sin(state.elapsed * 8) * 2;
+      context.arc(x, y - 48, ringSize, 0, Math.PI * 2);
       context.fill();
     }
     context.strokeStyle = "#8eb2c7";
@@ -648,12 +652,12 @@
   function drawBarrier(barrier) {
     const { state: barrierState, timeRemaining } = getBarrierInfo(barrier);
     const top = FLOOR_Y - 150;
-    const pulse = 0.78 + (Math.sin(state.elapsed * 7) + 1) * 0.08;
+    const pulse = reducedMotion ? 0.86 : 0.78 + (Math.sin(state.elapsed * 7) + 1) * 0.08;
     context.globalAlpha = pulse;
     context.fillStyle = barrierState.color;
     context.fillRect(barrier.x, top, 24, 150);
     context.globalAlpha = 1;
-    const highlightY = top + (state.elapsed * 65) % 142;
+    const highlightY = reducedMotion ? top + 71 : top + (state.elapsed * 65) % 142;
     context.fillStyle = "rgba(255, 255, 255, 0.24)";
     context.fillRect(barrier.x + 4, highlightY, 16, 3);
     context.fillStyle = "#091725";
@@ -692,8 +696,8 @@
 
   function drawPlayer() {
     const player = state.player;
-    const stride = player.grounded ? Math.sin(player.walkCycle) * 4 : -2;
-    const armSwing = player.grounded ? Math.cos(player.walkCycle) * 2 : -3;
+    const stride = reducedMotion ? 0 : player.grounded ? Math.sin(player.walkCycle) * 4 : -2;
+    const armSwing = reducedMotion ? 0 : player.grounded ? Math.cos(player.walkCycle) * 2 : -3;
     const footY = player.y + player.height - 7;
     const recentlyHit = state.elapsed < state.hitFlashUntil;
     context.globalAlpha = recentlyHit ? 0.68 : 1;

@@ -8,7 +8,7 @@ const vm = require("node:vm");
 
 const gameSource = fs.readFileSync(path.join(__dirname, "..", "game.js"), "utf8");
 
-function createGame(storage = new Map()) {
+function createGame(storage = new Map(), options = {}) {
   const listeners = new Map();
   const scheduledFrames = [];
   const renderedText = new Set();
@@ -83,6 +83,9 @@ function createGame(storage = new Map()) {
   const window = {
     devicePixelRatio: 2,
     localStorage,
+    matchMedia() {
+      return { matches: Boolean(options.reducedMotion) };
+    },
     addEventListener(name, callback) {
       listeners.set(name, callback);
     },
@@ -387,4 +390,16 @@ test("ore collisions apply a brief, visible knockback effect", () => {
   game.move("ArrowRight", 2100);
   assert.match(game.status.textContent, /Ore tremor/);
   assert.ok(game.strokeColors.includes("#fff0c2"));
+});
+
+test("reduced-motion preference removes gait movement without disabling play", () => {
+  const game = createGame(new Map(), { reducedMotion: true });
+  game.press("Enter");
+  game.keyDown("ArrowRight");
+  game.advance(300);
+  const firstFrame = game.rectangles.slice(-11, -1);
+  game.advance(150);
+  const nextFrame = game.rectangles.slice(-11, -1);
+  assert.equal(firstFrame[6][0] - firstFrame[3][0], nextFrame[6][0] - nextFrame[3][0]);
+  assert.ok(nextFrame[3][0] > firstFrame[3][0]);
 });
