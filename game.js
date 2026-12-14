@@ -517,13 +517,18 @@
       const selected = index === state.levelIndex;
       const x = startX + index * (cardWidth + gap);
       context.fillStyle = selected ? "#12374a" : unlocked ? "#0e2032" : "#0a121d";
-      context.fillRect(x, cardY, cardWidth, 56);
+      context.fillRect(x, cardY, cardWidth, 68);
       context.strokeStyle = selected ? "#50e4c2" : unlocked ? "#35546f" : "#1d2b38";
-      context.strokeRect(x, cardY, cardWidth, 56);
+      context.strokeRect(x, cardY, cardWidth, 68);
       drawText(`${index + 1}  ${unlocked ? "OPEN" : "LOCKED"}`, x + cardWidth / 2, cardY + 19, 10,
         unlocked ? "#a4f6e5" : "#738294", "center");
       drawText(LEVELS[index].name.toUpperCase(), x + cardWidth / 2, cardY + 40, 9,
         unlocked ? "#d7e8f4" : "#607080", "center");
+      if (unlocked) {
+        const bestTime = state.bestTimes[index];
+        drawText(bestTime === null ? "NO RECORD" : `BEST ${formatTime(bestTime)}`,
+          x + cardWidth / 2, cardY + 58, 8, "#91a9bf", "center");
+      }
     }
   }
 

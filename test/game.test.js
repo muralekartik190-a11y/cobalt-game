@@ -362,6 +362,10 @@ test("sector results report personal best time and persist score", () => {
   const improvedResult = JSON.parse(storage.get("cobalt-pressure-mine-escape"));
   assert.ok(improvedResult.bestTimes[0] < firstBest);
   assert.ok([...game.renderedText].some((text) => text.includes("NEW SECTOR RECORD")));
+
+  const sectorTerminal = createGame(storage);
+  sectorTerminal.advance(20);
+  assert.ok(sectorTerminal.renderedText.has(`BEST 0:${String(improvedResult.bestTimes[0]).padStart(2, "0")}`));
 });
 
 test("campaign reset requires confirmation and clears saved unlocks", () => {
