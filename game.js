@@ -381,7 +381,14 @@
     }
 
     const tank = state.tanks[valveIndex];
-    tank.pressure = Math.max(0, Math.min(5, tank.pressure + direction));
+    const newPressure = Math.max(0, Math.min(5, tank.pressure + direction));
+    if (newPressure === tank.pressure) {
+      state.lastValveAction = null;
+      const limit = direction > 0 ? "maximum" : "minimum";
+      announce(`Tank ${String.fromCharCode(65 + valveIndex)} is already at the ${limit} (${tank.pressure} bar).`);
+      return;
+    }
+    tank.pressure = newPressure;
     state.lastValveAction = { index: valveIndex, direction, time: state.elapsed };
     playTone(direction > 0 ? 520 : 360);
     const linkedStrain = getMaximumLinkedDifference();

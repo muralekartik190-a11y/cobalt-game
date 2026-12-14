@@ -463,6 +463,21 @@ test("invalid saved unlock values cannot bypass sequential progression", () => {
   assert.match(game.status.textContent, /Set tank A to 2 bar/);
 });
 
+test("pressure valves report limits instead of implying a change", () => {
+  const game = createGame();
+  game.press("Enter");
+  game.move("ArrowRight", 1000);
+  game.press("e", true);
+  assert.match(game.status.textContent, /already at the minimum \(0 bar\)/);
+  for (let index = 0; index < 5; index += 1) game.press("e");
+  game.press("e");
+  assert.match(game.status.textContent, /already at the maximum \(5 bar\)/);
+  game.advance(20);
+  assert.ok(![...game.lastFrameText].some((text) => /[+-]1 BAR/.test(text)));
+  game.press("e", true);
+  assert.match(game.status.textContent, /Tank A set to 4 bar/);
+});
+
 test("ore collisions apply a brief, visible knockback effect", () => {
   const storage = new Map([
     ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 4, score: 0 })],
