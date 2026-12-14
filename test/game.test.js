@@ -16,6 +16,7 @@ function createGame(storage = new Map()) {
   const rectangles = [];
   const rectangleColors = [];
   const documentListeners = new Map();
+  const touchListeners = new Map();
   const status = { textContent: "Ready for your shift." };
   let documentHidden = false;
   let timestamp = 0;
@@ -54,6 +55,17 @@ function createGame(storage = new Map()) {
     addEventListener() {},
     focus() {},
   };
+  const touchControls = ["left", "right", "jump", "interact", "pause"].map((control) => {
+    const listeners = new Map();
+    touchListeners.set(control, listeners);
+    return {
+      dataset: { control },
+      addEventListener(name, callback) {
+        listeners.set(name, callback);
+      },
+      setPointerCapture() {},
+    };
+  });
   const localStorage = {
     getItem(key) {
       return storage.has(key) ? storage.get(key) : null;
@@ -81,6 +93,9 @@ function createGame(storage = new Map()) {
     },
     querySelector(selector) {
       return selector === "#game-canvas" ? canvas : status;
+    },
+    querySelectorAll() {
+      return touchControls;
     },
   };
 
@@ -125,6 +140,12 @@ function createGame(storage = new Map()) {
     documentListeners.get("visibilitychange")();
   }
 
+  function touch(control, eventName) {
+    const listener = touchListeners.get(control).get(eventName);
+    assert.ok(listener, `${control} should have a ${eventName} handler`);
+    listener({ pointerId: 1, preventDefault() {} });
+  }
+
   return {
     advance,
     canvas,
@@ -139,6 +160,7 @@ function createGame(storage = new Map()) {
     setHidden,
     status,
     storage,
+    touch,
   };
 }
 
@@ -284,4 +306,14 @@ test("switching tabs pauses the active shift until the player resumes", () => {
   game.setHidden(false);
   game.press("Enter");
   assert.match(game.status.textContent, /Set tank A to 2 bar/);
+});
+
+test("touch controls move the miner and operate nearby valves", () => {
+  const game = createGame();
+  game.press("Enter");
+  game.touch("right", "pointerdown");
+  game.advance(1000);
+  game.touch("right", "pointerup");
+  game.touch("interact", "click");
+  assert.match(game.status.textContent, /Tank A set to 1 bar/);
 });

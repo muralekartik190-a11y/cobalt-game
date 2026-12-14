@@ -693,6 +693,38 @@
     announce("Paused while this tab was hidden. Press P or Enter to resume.");
   }
 
+  function bindTouchControls() {
+    const controls = {
+      left: "arrowleft",
+      right: "arrowright",
+      jump: " ",
+      interact: "e",
+      pause: "p",
+    };
+
+    for (const button of document.querySelectorAll(".touch-control")) {
+      const key = controls[button.dataset.control];
+      if (!key) continue;
+
+      if (key === "arrowleft" || key === "arrowright") {
+        button.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
+          keys.add(key);
+        });
+        for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+          button.addEventListener(eventName, () => keys.delete(key));
+        }
+      } else {
+        button.addEventListener("click", () => {
+          const event = { key, shiftKey: false, preventDefault() {} };
+          handleKeyDown(event);
+          handleKeyUp(event);
+        });
+      }
+    }
+  }
+
   let lastFrame = 0;
   function frame(timestamp) {
     const delta = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.05) : 0;
@@ -707,6 +739,7 @@
   window.addEventListener("blur", clearInput);
   window.addEventListener("resize", resizeCanvas);
   document.addEventListener("visibilitychange", handleVisibilityChange);
+  bindTouchControls();
   canvas.addEventListener("pointerdown", () => canvas.focus());
   resizeCanvas();
   window.requestAnimationFrame(frame);

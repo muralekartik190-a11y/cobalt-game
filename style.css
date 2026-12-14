@@ -105,6 +105,33 @@ h1 span {
   margin: 0;
 }
 
+.touch-controls {
+  display: none;
+}
+
+.touch-control {
+  min-height: 48px;
+  border: 1px solid #35546f;
+  border-radius: 0.5rem;
+  background: #10243a;
+  color: #d7efff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  touch-action: none;
+  user-select: none;
+}
+
+.touch-control:active {
+  border-color: #50e4c2;
+  background: #174054;
+}
+
+.touch-control:focus-visible {
+  outline: 2px solid #49c9e8;
+  outline-offset: 2px;
+}
+
 .footer-hint {
   margin: 0;
   text-align: right;
@@ -112,6 +139,15 @@ h1 span {
 
 .footer-hint span {
   color: #49c9e8;
+}
+
+@media (pointer: coarse) {
+  .touch-controls {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+  }
 }
 
 @media (max-width: 640px) {
