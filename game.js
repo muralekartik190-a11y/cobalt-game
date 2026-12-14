@@ -129,6 +129,7 @@
     visualPressures: [],
     lastValveAction: null,
     lastHazardHit: -Infinity,
+    hitFlashUntil: -Infinity,
   };
   let level = LEVELS[state.levelIndex];
 
@@ -182,6 +183,7 @@
     state.screen = "playing";
     state.message = level.instruction;
     state.lastHazardHit = -Infinity;
+    state.hitFlashUntil = -Infinity;
     announce(state.message);
     canvas.focus();
   }
@@ -417,8 +419,9 @@
       return horizontal && vertical;
     });
     if (!hit) return;
-    state.lastHazardHit = state.elapsed;
     state.elapsed = Math.min(level.timeLimit - 1, state.elapsed + 3);
+    state.lastHazardHit = state.elapsed;
+    state.hitFlashUntil = state.elapsed + 0.9;
     player.x = Math.max(16, player.x - 96);
     player.y = FLOOR_Y - player.height;
     player.vy = 0;
@@ -692,6 +695,8 @@
     const stride = player.grounded ? Math.sin(player.walkCycle) * 4 : -2;
     const armSwing = player.grounded ? Math.cos(player.walkCycle) * 2 : -3;
     const footY = player.y + player.height - 7;
+    const recentlyHit = state.elapsed < state.hitFlashUntil;
+    context.globalAlpha = recentlyHit ? 0.68 : 1;
 
     context.fillStyle = "#f2b860";
     context.fillRect(player.x + 5, player.y + 2, 19, 14);
@@ -710,6 +715,12 @@
     context.fillStyle = "#111d29";
     context.fillRect(player.x + 4 + stride, footY + 6 - Math.max(0, stride), 9, 3);
     context.fillRect(player.x + 15 - stride, footY + 6 - Math.max(0, -stride), 9, 3);
+    context.globalAlpha = 1;
+    if (recentlyHit) {
+      context.strokeStyle = "#fff0c2";
+      context.lineWidth = 2;
+      context.strokeRect(player.x - 3, player.y - 3, player.width + 6, player.height + 6);
+    }
   }
 
   function drawHud() {

@@ -15,6 +15,7 @@ function createGame(storage = new Map()) {
   const lastFrameText = new Set();
   const rectangles = [];
   const rectangleColors = [];
+  const strokeColors = [];
   const documentListeners = new Map();
   const touchListeners = new Map();
   const status = { textContent: "Ready for your shift." };
@@ -29,7 +30,9 @@ function createGame(storage = new Map()) {
       rectangles.push(coordinates);
       rectangleColors.push(this.fillStyle);
     },
-    strokeRect() {},
+    strokeRect() {
+      strokeColors.push(this.strokeStyle);
+    },
     clearRect() {},
     beginPath() {},
     arc() {},
@@ -163,6 +166,7 @@ function createGame(storage = new Map()) {
     setHidden,
     status,
     storage,
+    strokeColors,
     touch,
   };
 }
@@ -372,4 +376,15 @@ test("campaign reset requires confirmation and clears saved unlocks", () => {
   assert.match(game.status.textContent, /progress reset/);
   game.press("Enter");
   assert.match(game.status.textContent, /Set tank A to 2 bar/);
+});
+
+test("ore collisions apply a brief, visible knockback effect", () => {
+  const storage = new Map([
+    ["cobalt-pressure-mine-escape", JSON.stringify({ unlockedLevel: 4, score: 0 })],
+  ]);
+  const game = createGame(storage);
+  game.press("Enter");
+  game.move("ArrowRight", 2100);
+  assert.match(game.status.textContent, /Ore tremor/);
+  assert.ok(game.strokeColors.includes("#fff0c2"));
 });
