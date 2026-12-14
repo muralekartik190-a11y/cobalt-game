@@ -119,6 +119,7 @@
     strain: 0,
     player: createPlayer(),
     tanks: [],
+    lastValveAction: null,
     lastHazardHit: -Infinity,
   };
   let level = LEVELS[state.levelIndex];
@@ -160,6 +161,7 @@
     state.elapsed = 0;
     state.strain = 0;
     state.player = createPlayer();
+    state.lastValveAction = null;
     state.tanks = level.targets.map((target, tankIndex) => ({
       x: level.tanks[tankIndex],
       y: FLOOR_Y,
@@ -236,6 +238,7 @@
 
     const tank = state.tanks[valveIndex];
     tank.pressure = Math.max(0, Math.min(5, tank.pressure + direction));
+    state.lastValveAction = { index: valveIndex, direction, time: state.elapsed };
     const linkedStrain = getMaximumLinkedDifference();
     const reading = `Tank ${String.fromCharCode(65 + valveIndex)} set to ${tank.pressure} bar.`;
     if (linkedStrain > 1) {
@@ -516,19 +519,36 @@
 
   function drawValve(x, index) {
     const y = FLOOR_Y;
+    const nearby = Math.abs(state.player.x + state.player.width / 2 - x) <= 68;
+    const recentlyChanged = state.lastValveAction &&
+      state.lastValveAction.index === index &&
+      state.elapsed >= state.lastValveAction.time &&
+      state.elapsed - state.lastValveAction.time < 0.9;
+
+    if (nearby) {
+      context.fillStyle = "rgba(80, 228, 194, 0.33)";
+      context.beginPath();
+      context.arc(x, y - 48, 23 + Math.sin(state.elapsed * 8) * 2, 0, Math.PI * 2);
+      context.fill();
+    }
     context.strokeStyle = "#8eb2c7";
     context.lineWidth = 5;
     context.beginPath();
     context.moveTo(x, y);
     context.lineTo(x, y - 42);
     context.stroke();
-    context.fillStyle = "#f0ac51";
+    context.fillStyle = nearby ? "#50e4c2" : "#f0ac51";
     context.beginPath();
     context.arc(x, y - 48, 14, 0, Math.PI * 2);
     context.fill();
     context.fillStyle = "#1a2834";
     context.fillRect(x - 9, y - 50, 18, 4);
-    drawText(`E  VALVE ${String.fromCharCode(65 + index)}`, x, y - 72, 10, "#f5d6a5", "center");
+    drawText(`VALVE ${String.fromCharCode(65 + index)}`, x, y - 72, 10, nearby ? "#a4f6e5" : "#f5d6a5", "center");
+    if (nearby) drawText("E INCREASE · SHIFT+E LOWER", x, y - 91, 9, "#a4f6e5", "center");
+    if (recentlyChanged) {
+      const direction = state.lastValveAction.direction > 0 ? "+" : "";
+      drawText(`${direction}${state.lastValveAction.direction} BAR`, x, y - 111, 12, "#e5f2ff", "center");
+    }
   }
 
   function drawBarrier(barrier) {

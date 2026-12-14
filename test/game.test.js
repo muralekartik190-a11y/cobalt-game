@@ -187,3 +187,18 @@ test("miner gait animates and facing changes with movement direction", () => {
     leftFacingFrame[2][0] - leftFacingFrame[3][0],
   );
 });
+
+test("nearby valves and pressure changes have visible guidance", () => {
+  const game = createGame();
+  game.press("Enter");
+  game.move("ArrowRight", 1000);
+  game.advance(20);
+  assert.ok(game.renderedText.has("E INCREASE · SHIFT+E LOWER"));
+
+  game.press("e");
+  game.advance(20);
+  assert.ok(game.renderedText.has("+1 BAR"));
+  game.press("e", true);
+  game.advance(20);
+  assert.ok(game.renderedText.has("-1 BAR"));
+});
